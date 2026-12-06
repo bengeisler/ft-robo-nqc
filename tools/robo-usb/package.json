@@ -1,0 +1,9 @@
+{
+  "name": "robo-usb",
+  "private": true,
+  "type": "module",
+  "description": "Command-line access to the fischertechnik Robo Interface over USB (reuses web/robousb.js)",
+  "dependencies": {
+    "usb": "^2.14.0"
+  }
+}

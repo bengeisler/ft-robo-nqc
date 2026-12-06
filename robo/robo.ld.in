@@ -4,7 +4,9 @@
  *   RAM     0x50100, 0x20100
  *   flash 1 0x80100, 0x1FF00
  *   flash 2 0xA0100, 0x1FF00
- * Data lives in near RAM 0x4000..0xFFFF (reserved for user programs).
+ * Data lives in near RAM from @NEAR_START@ (0x4000; ram_hi.ld: 0xF000).
+ * Note: the firmware writes into near RAM 0x4000.. itself while it handles
+ * USB (found on hardware), so it is not reserved for user programs.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -14,7 +16,7 @@ ENTRY(start)
 
 MEMORY
 {
-    near (rwx) : ORIGIN = 0x4000, LENGTH = 0xC000
+    near (rwx) : ORIGIN = @NEAR_START@, LENGTH = 0x10000 - @NEAR_START@
     code (rx)  : ORIGIN = @CODE_START@, LENGTH = @CODE_LENGTH@
 }
 
