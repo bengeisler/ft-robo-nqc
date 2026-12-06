@@ -182,3 +182,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .hw { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .hw-title { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
 .hw-title small { font-weight: normal; color: var(--muted); }
+
+.diag { margin-top: 8px; font-size: 13px; }
+.diag summary { cursor: pointer; color: var(--muted); }
+.diag p { margin: 6px 0; }

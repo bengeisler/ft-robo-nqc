@@ -18,10 +18,12 @@
 start:
         pushm   r1,r2,r3,a0,a1,sb,fb
 
+        .ifndef NO_OWN_STACK
         ; switch to our own stack (the firmware's has only ~450 bytes free)
         stc     sp, a0
         mov.w   a0, __saved_sp
         ldc     #__stack_top, sp
+        .endif
 
         ; copy .data (incl. .rodata) from the program slot to near RAM
         mov.w   #__data_size, r3
@@ -42,9 +44,11 @@ start:
 2:
         jsr.a   _main
 
+        .ifndef NO_OWN_STACK
         ; back to the firmware's stack; R0 (main's result) is kept
         mov.w   __saved_sp, a0
         ldc     a0, sp
+        .endif
         popm    r1,r2,r3,a0,a1,sb,fb
         rts
 

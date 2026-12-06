@@ -1,0 +1,29 @@
+/*
+ * diag_stop.c - which kind of program can the firmware stop?
+ *
+ * M1 runs forever (until the program is stopped). Built in three variants:
+ *   diag_a: no own stack, busy loop          (like the Knobloch examples)
+ *   diag_b: own stack, busy loop             (like robovm today)
+ *   diag_c: own stack, calls the firmware's delay function in the loop
+ * Pressing I1 toggles M1's direction, so you can see the program is alive.
+ *
+ * SPDX-License-Identifier: MIT
+ */
+#include "robo.h"
+
+int main(void)
+{
+    unsigned char last = 0, dir = MOTOR_A;
+    TA_MPWM(0) = 7;
+    TA_MPWM(1) = 7;
+    for (;;) {
+        unsigned char in = (unsigned char)(TA_E_MAIN & 1);
+        if (in && !last) dir = (unsigned char)(dir == MOTOR_A ? MOTOR_B : MOTOR_A);
+        last = in;
+        TA_M_MAIN = (unsigned char)((TA_M_MAIN & ~3u) | dir);
+        TA_MPWM_UPDATE = 2;
+#ifdef DIAG_DELAY
+        ft_delay(1);
+#endif
+    }
+}

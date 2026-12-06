@@ -485,7 +485,7 @@ window.addEventListener('pagehide', () => { if (usb) usb.exchange(ALL_OFF).catch
 // ------------------------------------------- programs on the interface
 
 const SLOT_NAMES = { 0: 'flash 1', 1: 'flash 2', 2: 'RAM' };
-const HW_BUTTONS = ['hw-download', 'hw-stop'];
+const HW_BUTTONS = ['hw-download', 'hw-stop', 'diag-run'];
 
 function hwStatus(text, cls = '') {
   $('hw-status').textContent = text;
@@ -533,11 +533,26 @@ $('hw-download').addEventListener('click', () => hwAction('download', async () =
     '2 = no program, 3 = invalid program, 4 or more = runtime error.', 'ok');
 }));
 
+$('diag-run').addEventListener('click', () => hwAction('stop test', async () => {
+  const v = $('diag-variant').value;
+  const res = await fetch(`firmware/diag_${v}_ram.bin`);
+  if (!res.ok) throw new Error(`firmware/diag_${v}_ram.bin not found`);
+  const image = new Uint8Array(await res.arrayBuffer());
+  stopProgram(false);
+  usbPaused = true;
+  await usb.stopProgram().catch(() => {});
+  await usb.downloadProgram(2, image, `stop test ${v.toUpperCase()}`, {
+    onProgress: (i, n) => hwStatus(`downloading test ${v.toUpperCase()}… ${i}/${n}`),
+  });
+  if (!(await usb.startProgram(2))) throw new Error('the interface did not start the test');
+  hwStatus(`test ${v.toUpperCase()} running: M1 should turn. Try a short press on the Prog button, then the Stop button.`, 'ok');
+}));
+
 $('hw-stop').addEventListener('click', () => hwAction('stop', async () => {
-  await usb.stopProgram();
+  const ok = await usb.stopProgram();
   usbPaused = false;
   setStatus('stopped');
-  hwStatus('stopped');
+  hwStatus(ok ? 'stop command accepted by the interface' : 'the interface answered: no program running', ok ? 'ok' : '');
 }));
 
 $('usb-connect').addEventListener('click', connectUsb);

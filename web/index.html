@@ -54,6 +54,19 @@
             <button id="hw-stop">Stop</button>
           </div>
           <div id="hw-status" class="usb-info"></div>
+          <details class="diag">
+            <summary>Stop diagnostics</summary>
+            <p>Each test runs M1 forever (I1 reverses it). After starting one, try to stop it with a
+              <b>short press on the Prog button</b>, then with the <b>Stop</b> button above. Note which test stops how.</p>
+            <div class="usb-row">
+              <select id="diag-variant" aria-label="Diagnostic program">
+                <option value="a">A: original stack, busy loop</option>
+                <option value="b">B: own stack, busy loop</option>
+                <option value="c">C: own stack + firmware delay</option>
+              </select>
+              <button id="diag-run">Download &amp; start test</button>
+            </div>
+          </details>
         </div>
       </div>
 
