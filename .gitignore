@@ -1,3 +1,5 @@
 build/
 *.rcx
 __pycache__/
+node_modules/
+tools/docker/build-m32c-toolchain.sh

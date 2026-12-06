@@ -106,12 +106,34 @@ $(ROBO_BUILD)/diag_f_ram.elf: robo/diag_scan.c robo/crt0.S robo/robo.h $(ROBO_BU
 	$(M32C_CC) $(ROBO_CFLAGS) -T $(ROBO_BUILD)/ram.ld robo/crt0.S robo/diag_scan.c -lgcc -o $@
 $(ROBO_BUILD)/diag_g_ram.elf: robo/diag_scan.c robo/crt0.S robo/robo.h $(ROBO_BUILD)/ram.ld
 	$(M32C_CC) $(ROBO_CFLAGS) -DSCAN_BASE=0x3E0 -DSCAN_SIZE=0x20 -T $(ROBO_BUILD)/ram.ld robo/crt0.S robo/diag_scan.c -lgcc -o $@
+$(ROBO_BUILD)/diag_probe_ram.elf: robo/diag_probe.c robo/crt0.S robo/robo.h $(ROBO_BUILD)/ram.ld
+	$(M32C_CC) $(ROBO_CFLAGS) -T $(ROBO_BUILD)/ram.ld robo/crt0.S robo/diag_probe.c -lgcc -o $@
+$(ROBO_BUILD)/diag_prober_ram.elf: robo/diag_probe.c robo/crt0.S robo/robo.h $(ROBO_BUILD)/ram.ld
+	$(M32C_CC) $(ROBO_CFLAGS) -DPROBE_RETURN -T $(ROBO_BUILD)/ram.ld robo/crt0.S robo/diag_probe.c -lgcc -o $@
+$(ROBO_BUILD)/diag_probed_ram.elf: robo/diag_probe.c robo/crt0.S robo/robo.h $(ROBO_BUILD)/ram.ld
+	$(M32C_CC) $(ROBO_CFLAGS) -DPROBE_DELAY -T $(ROBO_BUILD)/ram.ld robo/crt0.S robo/diag_probe.c -lgcc -o $@
+RET ?= 5,10
+$(ROBO_BUILD)/diag_ret_ram.elf: robo/diag_ret.c robo/crt0.S robo/robo.h $(ROBO_BUILD)/ram.ld FORCE
+	$(M32C_CC) $(ROBO_CFLAGS) -DRET_VALUE=$(word 1,$(subst $(comma), ,$(RET))) -DRET_DELAY=$(word 2,$(subst $(comma), ,$(RET))) -T $(ROBO_BUILD)/ram.ld robo/crt0.S robo/diag_ret.c -lgcc -o $@
+RAMTEST ?= 0xF000
+$(ROBO_BUILD)/diag_ramtest_ram.elf: robo/diag_ramtest.c robo/crt0.S robo/robo.h $(ROBO_BUILD)/ram.ld FORCE
+	$(M32C_CC) $(ROBO_CFLAGS) -DRAMTEST_ADDR=$(RAMTEST) $(RAMTEST_FLAGS) -T $(ROBO_BUILD)/ram.ld robo/crt0.S robo/diag_ramtest.c -lgcc -o $@
+# other test programs: robo/diag_<name>.c -> build/robo/diag_<name>_ram.bin
+$(ROBO_BUILD)/diag_%_ram.elf: robo/diag_%.c robo/crt0.S robo/robo.h robo/report.h $(ROBO_BUILD)/ram.ld
+	$(M32C_CC) $(ROBO_CFLAGS) -T $(ROBO_BUILD)/ram.ld robo/crt0.S $< -lgcc -o $@
+# NAME=offset,value, e.g. make NAME=40,90 build/robo/diag_name_ram.bin
+NAME ?= 0,77
+$(ROBO_BUILD)/diag_name_ram.elf: robo/diag_name.c robo/crt0.S robo/robo.h $(ROBO_BUILD)/ram.ld FORCE
+	$(M32C_CC) $(ROBO_CFLAGS) -DNAME_OFFSET=$(word 1,$(subst $(comma), ,$(NAME))) -DNAME_VALUE=$(word 2,$(subst $(comma), ,$(NAME))) $(NAME_FLAGS) -T $(ROBO_BUILD)/ram.ld robo/crt0.S robo/diag_name.c -lgcc -o $@
+comma := ,
+.PHONY: FORCE
+FORCE:
 
 .SECONDARY:
 
 robo: $(ROBO_BUILD)/test_motor_ram.bin $(ROBO_BUILD)/test_motor_ram.hex \
       $(foreach s,ram flash1 flash2,$(ROBO_BUILD)/robovm_$(s).bin) \
-      $(foreach d,a b c d e f g,$(ROBO_BUILD)/diag_$(d)_ram.bin)
+      $(foreach d,a b c d e f g probe probed name store_test,$(ROBO_BUILD)/diag_$(d)_ram.bin)
 
 # the VM compiled for the M16C, run in GDB's M16C simulator against tests/
 test-m16c: $(NQC)

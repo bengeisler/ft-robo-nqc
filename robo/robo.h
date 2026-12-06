@@ -70,6 +70,27 @@ static inline void ta_motor(unsigned char idx, unsigned char bits,
     TA_MPWM_UPDATE = 2;
 }
 
+/* ---- memory above 64 KB ----
+ * GCC 5.5's __far support for the M16C emits LDE/STE the wrong way round
+ * (the assembler rejects it), so these use the instructions directly:
+ * LDE.B [A1A0],R0L = 74 A0, STE.B R0L,[A1A0] = 74 20 (M16C/60 manual). */
+static __attribute__((noinline, unused)) unsigned char far_read8(unsigned long addr)
+{
+    register unsigned short a0 __asm__("a0") = (unsigned short)addr;
+    register unsigned short a1 __asm__("a1") = (unsigned short)(addr >> 16);
+    register unsigned short r0 __asm__("r0");
+    __asm__ volatile ("lde.b [a1a0],r0l" : "=r"(r0) : "r"(a0), "r"(a1) : "memory");
+    return (unsigned char)r0;
+}
+
+static __attribute__((noinline, unused)) void far_write8(unsigned long addr, unsigned char v)
+{
+    register unsigned short a0 __asm__("a0") = (unsigned short)addr;
+    register unsigned short a1 __asm__("a1") = (unsigned short)(addr >> 16);
+    register unsigned short r0 __asm__("r0") = v;
+    __asm__ volatile ("ste.b r0l,[a1a0]" : : "r"(r0), "r"(a0), "r"(a1) : "memory");
+}
+
 /* ---- firmware calls (JSRS special page vectors) ---- */
 
 /* Wait about `ms` milliseconds (firmware busy wait). */

@@ -76,3 +76,39 @@ commands that libroboint's `DownloadFtProgram()` uses: 128 byte packets,
 each with a CRC-16/CCITT. The browser IDE does this over WebUSB
 ("Program on the interface"); it uses the RAM slot, which is cleared when the
 interface is switched off, so a broken program can't do lasting harm.
+
+## Testing on the interface without a person
+
+The PC can't read the interface's memory, and online mode (inputs over the
+interrupt endpoint) doesn't answer while a program runs. What always works
+are the control requests: start, stop, status, program name. The stop
+request answers `0x01` if a program was running and `0xEC` if not, and a
+program that returns 0 is reported as ended within 50 ms. That is a
+reliable 1-bit channel (0 errors in 140 trials), and `report.h` builds a
+readback on it:
+
+* the test program and a reader are one image; after a download the first
+  start runs the test, which stores its results in the RAM slot behind the
+  program (`0x60000`) – that area survives restarts, a download clears it
+* every later start reports the next bit: it ends at once for a 1 and runs
+  until stopped for a 0; length, data and a check (sum, xor) are read this
+  way, about 0.25 s per bit
+
+```sh
+tools/m32c-make.sh robo           # GCC for the M16C in Docker (built on first use)
+tools/m32c-make.sh build/robo/diag_store_test_ram.bin
+cd tools/robo-usb && npm install
+node readback.mjs ../../build/robo/diag_store_test_ram.bin   # a5 3c 01 80 ff 00 5a
+```
+
+Findings on hardware (firmware 1.66+, December 2026):
+
+| Question | Result |
+|---|---|
+| near RAM `0x4000–0xFFFF` | is RAM, but cleared when a program starts |
+| RAM slot behind the program (`0x60000`) | survives restarts, cleared by a download |
+| online mode while a program runs | no answer, also when the program calls the firmware's delay |
+| program name (request `0xFA`) while running | readable; the firmware keeps several copies and checks them – changing all copies makes it answer `0xFB` |
+| reversing a running motor directly | the interface restarts (current spike): `ta_motor()` pauses first |
+| Prog button while a program runs | the firmware doesn't stop the program; Port does show up in the transfer area |
+| GCC 5.5 `__far` | emits LDE/STE the wrong way round: use `far_read8()`/`far_write8()` from `robo.h` |
