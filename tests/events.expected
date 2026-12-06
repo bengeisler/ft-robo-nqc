@@ -1,0 +1,13 @@
+0 M1 float
+0 M2 float
+0 M3 float
+0 M4 float
+0 M1 fwd 7
+1234 M1 brake
+1234 display 1
+1234 M2 fwd 7
+4334 M2 brake
+4334 display 2
+4334 M1 float
+4334 M2 float
+4334 stopped

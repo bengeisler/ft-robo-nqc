@@ -1,0 +1,35 @@
+// SIM: -t 6000
+// Event monitoring: a press on I1 interrupts a running loop;
+// a timer event fires after 3 s.
+#include "robo.nqh"
+
+int which;
+
+task main()
+{
+    SetEvent(1, SENSOR_1, EVENT_TYPE_PRESSED);
+    monitor (EVENT_MASK(1)) {
+        while (true) {
+            OnFwd(OUT_A);
+            Wait(200);              // event interrupts this wait
+        }
+    }
+    catch {
+        which = 1;
+        Off(OUT_A);
+    }
+    SetUserDisplay(which, 0);
+
+    ClearTimer(0);
+    SetEvent(2, Timer(0), EVENT_TYPE_HIGH);
+    SetUpperLimit(2, 30);           // Timer(0) > 30 -> after 3.1 s
+    monitor (EVENT_MASK(2)) {
+        OnFwd(OUT_B);
+        Wait(1000);
+    }
+    catch (EVENT_MASK(2)) {
+        which = 2;
+        Off(OUT_B);
+    }
+    SetUserDisplay(which, 0);
+}

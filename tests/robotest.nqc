@@ -1,0 +1,31 @@
+// SIM: -t 4000
+// A small robot: drive forward, back up and turn when a bumper (I1/I2)
+// is hit. Runs two tasks; uses OUT_D for a light.
+#include "robo.nqh"
+
+#define LEFT   OUT_A
+#define RIGHT  OUT_B
+#define LIGHT  OUT_D
+
+task flash()
+{
+    while (true) { On(LIGHT); Wait(25); Off(LIGHT); Wait(25); }
+}
+
+task main()
+{
+    start flash;
+    OnFwd(LEFT + RIGHT);
+    while (true) {
+        if (SENSOR_1 == 1) {
+            OnRev(LEFT + RIGHT); Wait(50);
+            OnFwd(LEFT); Wait(30);
+            OnFwd(LEFT + RIGHT);
+        }
+        if (SENSOR_2 == 1) {
+            stop flash;
+            Off(LEFT + RIGHT + LIGHT);
+            break;
+        }
+    }
+}

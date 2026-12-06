@@ -1,0 +1,43 @@
+// SIM: -t 1000
+// Integer arithmetic, arrays, loops and conditionals.
+int a, b, r;
+int arr[5];
+
+task main()
+{
+    a = 17; b = 5;
+    r = a / b;          SetUserDisplay(r, 0);   // 3
+    r = a % b;          SetUserDisplay(r, 0);   // 2
+    r = a * -b;         SetUserDisplay(r, 0);   // -85
+    r = abs(-42);       SetUserDisplay(r, 0);   // 42
+    r = sign(-7);       SetUserDisplay(r, 0);   // -1
+    r = a & 6;          SetUserDisplay(r, 0);   // 0
+    r = a | 6;          SetUserDisplay(r, 0);   // 23
+    r = 32767; r += 1;  SetUserDisplay(r, 0);   // -32768 (16 bit wrap)
+
+    int i;
+    for (i = 0; i < 5; i++) arr[i] = i * i;
+    r = 0;
+    for (i = 0; i < 5; i++) r += arr[i];
+    SetUserDisplay(r, 0);                       // 30
+
+    r = 0;
+    repeat (7) r++;
+    SetUserDisplay(r, 0);                       // 7
+
+    r = 0;
+    do { r += 10; } while (r < 35);
+    SetUserDisplay(r, 0);                       // 40
+
+    switch (b) {
+        case 4: r = 400; break;
+        case 5: r = 500; break;
+        default: r = -1;
+    }
+    SetUserDisplay(r, 0);                       // 500
+
+    if (a > b && b != 0) r = 1; else r = 2;
+    SetUserDisplay(r, 0);                       // 1
+    if (a < b || b == 0) r = 1; else r = 2;
+    SetUserDisplay(r, 0);                       // 2
+}

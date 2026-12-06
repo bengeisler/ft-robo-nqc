@@ -1,0 +1,34 @@
+// SIM: -t 5000
+// Parallel tasks, start/stop, subroutines and inline functions.
+#include "robo.nqh"
+
+int n;
+
+sub blink_once()
+{
+    On(OUT_C);
+    Wait(10);
+    Off(OUT_C);
+}
+
+void add(int k) { n += k; }
+
+task ticker()
+{
+    while (true) {
+        add(1);
+        Wait(100);              // every second
+    }
+}
+
+task main()
+{
+    n = 0;
+    start ticker;
+    Wait(350);                  // ticker runs at 0, 1000, 2000, 3000 ms
+    stop ticker;
+    SetUserDisplay(n, 0);       // 4
+    blink_once();
+    OnFwd(OUT_A);
+    Wait(50);
+}

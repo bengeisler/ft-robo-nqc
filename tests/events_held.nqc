@@ -1,0 +1,16 @@
+// SIM: -t 3000
+// A switch that is already closed when the event is defined must not
+// trigger PRESSED; only the next real press does.
+int hits;
+
+task main()
+{
+    SetEvent(1, SENSOR_1, EVENT_TYPE_PRESSED);
+    monitor (EVENT_MASK(1)) {
+        Wait(300);
+    }
+    catch {
+        hits = 1;
+    }
+    SetUserDisplay(hits, 0);        // 1 at 2000 ms (second press)
+}

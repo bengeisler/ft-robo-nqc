@@ -1,0 +1,26 @@
+// SIM: -t 4000
+// Access control: a higher priority task takes over motor A.
+task low()
+{
+    SetPriority(5);
+    acquire (ACQUIRE_OUT_A) {
+        OnFwd(OUT_A);
+        Wait(500);
+    }
+    catch {
+        SendMessage(99);            // lost the motor to task main
+    }
+}
+
+task main()
+{
+    SetPriority(1);
+    start low;
+    Wait(100);                      // 1000 ms
+    acquire (ACQUIRE_OUT_A) {
+        OnRev(OUT_A);
+        Wait(100);
+        Off(OUT_A);
+    }
+    SendMessage(1);
+}

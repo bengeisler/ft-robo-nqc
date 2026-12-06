@@ -1,0 +1,19 @@
+From: ft-robo-nqc
+Subject: [PATCH] DirList::Find: use buffer size, not pointer size
+
+sizeof(pathname) is the size of a char*, so every include path longer
+than 7 characters was rejected (e.g. #include "robo.nqh").
+---
+diff --git a/nqc/DirList.cpp b/nqc/DirList.cpp
+index c40b465..340ff6c 100644
+--- a/nqc/DirList.cpp
++++ b/nqc/DirList.cpp
+@@ -52,7 +52,7 @@ bool DirList::Find(const char *filename, char *pathname)
+ {
+     struct stat stat_buf;
+ 
+-    size_t len = sizeof(pathname);
++    size_t len = DirList::kMaxPathname;
+     if (StrlUtil::strlcpy(pathname, filename, len) >= len) {
+         return false;
+     }

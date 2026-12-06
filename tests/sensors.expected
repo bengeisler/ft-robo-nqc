@@ -1,0 +1,12 @@
+0 M1 float
+0 M2 float
+0 M3 float
+0 M4 float
+1000 M1 fwd 7
+1500 M1 brake
+2000 M2 rev 7
+2800 M2 brake
+2800 display 4
+2800 M1 float
+2800 M2 float
+2800 stopped
