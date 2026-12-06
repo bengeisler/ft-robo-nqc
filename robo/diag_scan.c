@@ -4,9 +4,11 @@
  * The firmware does not stop a running program when Prog is pressed (tests
  * A-E), so a program has to notice the press itself. This test looks for
  * the press in a memory range:
- *   test F: the transfer area, 0x400-0x5FF (result on hardware: not there)
+ *   test F: the transfer area, 0x400-0x5FF, outputs included (a short
+ *           Prog press: nothing; Port: found; long Prog press: try this)
  *   test G: the CPU's port registers, 0x3E0-0x3FF (SCAN_BASE, SCAN_SIZE);
- *           reading them has no side effects
+ *           reading them has no side effects (Prog: nothing found, but a
+ *           long press switched M1 off)
  *
  *   1. M1 turns forward for 3.5 s: calibration. Every byte that changes on
  *      its own in this time is ignored later. Don't touch anything.
@@ -52,10 +54,11 @@ static void motor1(unsigned char dir)
 static int ignored(unsigned short off)
 {
 #if SCAN_BASE == TA_BASE
-    if (off >= 0x10 && off < 0x40)             /* analog values, timers */
+    /* analog values, timers. The outputs are watched too: the program
+     * doesn't write them after arming, and a long Prog press seems to
+     * make the firmware switch them off (test G on hardware). */
+    if (off >= 0x10 && off < 0x40)
         return 1;
-    if (off == 0x40 || (off >= 0x50 && off < 0x58) || off == 0xE1)
-        return 1;                              /* written by this program */
 #endif
     return noisy[off >> 3] & (1u << (off & 7));
 }
