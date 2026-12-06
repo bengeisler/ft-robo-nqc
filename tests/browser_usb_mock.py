@@ -136,24 +136,29 @@ async def main():
         if last[1] != 0:
             failures.append(f"motors should be off after stop, got {last[:5]}")
 
-        # upload the test program to the RAM slot and start it
-        await page.click("#hw-upload")
-        await page.wait_for_function("document.querySelector('#hw-status').textContent.includes('stored')", timeout=5000)
+        # compile, append to the VM, download to the RAM slot and start
+        await page.select_option("#hw-slot", "2")
+        await page.click("#hw-download")
+        await page.wait_for_function("document.querySelector('#hw-status').textContent.includes('running offline')", timeout=10000)
         ctrl = await page.evaluate("window.__fakeRobo.ctrlOut")
-        image = open(os.path.join(SITE, "firmware", "test_motor_ram.bin"), "rb").read()
+        vm_bin = open(os.path.join(SITE, "firmware", "robovm_ram.bin"), "rb").read()
         name, packets = ctrl[0], ctrl[1:]
-        print("upload: name", bytes(name["data"]).rstrip(b"\0"), "target", hex(name["value"]),
-              "packets", name["index"])
-        if name["request"] != 0x10 or name["value"] != 0x102 or name["index"] != (len(image) + 127) // 128:
-            failures.append(f"bad name/target packet {name}")
         got = b"".join(bytes(p["data"]) for p in packets)
-        if got[:len(image)] != image or any(got[len(image):]):
-            failures.append("uploaded bytes differ from test_motor_ram.bin")
+        base = (len(vm_bin) + 15) // 16 * 16
+        rcx_len = got[base + 4] | got[base + 5] << 8
+        print("download: name", bytes(name["data"]).rstrip(b"\0"), "target", hex(name["value"]),
+              "packets", name["index"], "rcx bytes", rcx_len)
+        if name["request"] != 0x10 or name["value"] != 0x102 or name["index"] != len(packets):
+            failures.append(f"bad name/target packet {name}")
+        if got[:len(vm_bin)] != vm_bin or any(got[len(vm_bin):base]):
+            failures.append("image does not start with robovm_ram.bin + padding")
+        if got[base:base + 4] != b"RVM1" or got[base + 8:base + 12] != b"RCXI":
+            failures.append(f"bad program header {got[base:base + 12]!r}")
+        if any(got[base + 8 + rcx_len:]) or len(packets) != (base + 8 + rcx_len + 127) // 128:
+            failures.append("bad padding / packet count")
         for i, p in enumerate(packets):
             if p["request"] != 0x11 or p["value"] != i + 1 or p["index"] != crc16(bytes(p["data"])):
                 failures.append(f"bad packet header {i}: {p['request']:#x} {p['value']} {p['index']:#x}")
-        await page.click("#hw-start")
-        await page.wait_for_function("document.querySelector('#hw-status').textContent.includes('running')", timeout=5000)
         if await page.evaluate("window.__fakeRobo.started") != 2:
             failures.append("start did not select the RAM slot")
         n_before = await page.evaluate("window.__fakeRobo.sent.length")

@@ -45,6 +45,10 @@ jobs:
       - name: Build programs for the Robo Interface
         run: make robo
 
+      # the VM cross-compiled for the M16C, run in GDB's M16C simulator
+      - name: Test the M16C build
+        run: make test-m16c
+
       - name: Set up emscripten
         uses: mymindstorm/setup-emsdk@v14
         with:

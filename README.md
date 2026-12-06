@@ -29,9 +29,10 @@ The firmware of the interface is not replaced.
 | Simulator (`robosim`) + test suite, native and WebAssembly builds checked against the same traces | done |
 | Browser IDE: compile NQC, run on a simulated interface | done |
 | Browser IDE: run on the **real interface over USB** (online mode, WebUSB) | done, needs a hardware test |
-| GCC toolchain + runtime for programs on the interface ([robo/](robo/)) | done, first hardware test pending |
-| Upload to the interface over USB (WebUSB in the IDE) | done, first hardware test pending |
-| VM running on the interface (offline NQC programs) | next |
+| GCC toolchain + runtime for programs on the interface ([robo/](robo/)) | done, tested on hardware |
+| Upload to the interface over USB (WebUSB in the IDE) | done, tested on hardware |
+| VM running on the interface (offline NQC programs) | done, tested in the M16C simulator; hardware test pending |
+| Messages PC ↔ program on the interface | next |
 | Ext connector (I/O extension bus) reverse engineering | later |
 
 ## Quick start
