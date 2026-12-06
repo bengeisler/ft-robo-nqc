@@ -91,7 +91,7 @@ ROBOVM_SRC := robo/crt0.S robo/vm_main.c robo/rcxload.c vm/robovm.c
 $(ROBO_BUILD)/robovm_%.elf: $(ROBOVM_SRC) robo/robo.h robo/rcxload.h $(VM_HDR) $(ROBO_BUILD)/%.ld
 	$(M32C_CC) $(ROBO_CFLAGS) -Werror -DRVM_NO_STDINT -Ivm -T $(ROBO_BUILD)/$*.ld $(ROBOVM_SRC) -lgcc -o $@ -Wl,-Map,$(@:.elf=.map)
 
-# stop diagnostics (see robo/diag_stop.c), RAM slot only
+# stop diagnostics (see robo/diag_stop.c, diag_flags.c, diag_scan.c), RAM slot only
 $(ROBO_BUILD)/diag_a_ram.elf: robo/diag_stop.c robo/crt0.S robo/robo.h $(ROBO_BUILD)/ram.ld
 	$(M32C_CC) $(ROBO_CFLAGS) -Wa,--defsym,NO_OWN_STACK=1 -T $(ROBO_BUILD)/ram.ld robo/crt0.S robo/diag_stop.c -lgcc -o $@
 $(ROBO_BUILD)/diag_b_ram.elf: robo/diag_stop.c robo/crt0.S robo/robo.h $(ROBO_BUILD)/ram.ld
@@ -102,12 +102,14 @@ $(ROBO_BUILD)/diag_d_ram.elf: robo/diag_flags.c robo/crt0.S robo/robo.h $(ROBO_B
 	$(M32C_CC) $(ROBO_CFLAGS) -Wa,--defsym,NO_OWN_STACK=1 -T $(ROBO_BUILD)/ram.ld robo/crt0.S robo/diag_flags.c -lgcc -o $@
 $(ROBO_BUILD)/diag_e_ram.elf: robo/diag_stop.c robo/crt0.S robo/robo.h $(ROBO_BUILD)/ram.ld
 	$(M32C_CC) $(ROBO_CFLAGS) -DDIAG_UNMASK -Wa,--defsym,NO_OWN_STACK=1 -T $(ROBO_BUILD)/ram.ld robo/crt0.S robo/diag_stop.c -lgcc -o $@
+$(ROBO_BUILD)/diag_f_ram.elf: robo/diag_scan.c robo/crt0.S robo/robo.h $(ROBO_BUILD)/ram.ld
+	$(M32C_CC) $(ROBO_CFLAGS) -T $(ROBO_BUILD)/ram.ld robo/crt0.S robo/diag_scan.c -lgcc -o $@
 
 .SECONDARY:
 
 robo: $(ROBO_BUILD)/test_motor_ram.bin $(ROBO_BUILD)/test_motor_ram.hex \
       $(foreach s,ram flash1 flash2,$(ROBO_BUILD)/robovm_$(s).bin) \
-      $(foreach d,a b c d e,$(ROBO_BUILD)/diag_$(d)_ram.bin)
+      $(foreach d,a b c d e f,$(ROBO_BUILD)/diag_$(d)_ram.bin)
 
 # the VM compiled for the M16C, run in GDB's M16C simulator against tests/
 test-m16c: $(NQC)
