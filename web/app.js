@@ -545,7 +545,10 @@ $('diag-run').addEventListener('click', () => hwAction('stop test', async () => 
     onProgress: (i, n) => hwStatus(`downloading test ${v.toUpperCase()}… ${i}/${n}`),
   });
   if (!(await usb.startProgram(2))) throw new Error('the interface did not start the test');
-  hwStatus(`test ${v.toUpperCase()} running: M1 should turn. Try a short press on the Prog button, then the Stop button.`, 'ok');
+  hwStatus(v === 'f'
+    ? 'test F running: M1 turns forward (calibrating, don\'t touch anything). When it reverses, press Prog once. ' +
+      'Then count the pulses: three digits (offset), one more (bit + 1), then the red LED blinks.'
+    : `test ${v.toUpperCase()} running: M1 should turn. Try a short press on the Prog button, then the Stop button.`, 'ok');
 }));
 
 $('hw-stop').addEventListener('click', () => hwAction('stop', async () => {
