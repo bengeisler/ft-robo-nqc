@@ -42,6 +42,34 @@
 #define MOTOR_A  1u                 /* "A" output of a motor pair active  */
 #define MOTOR_B  2u                 /* "B" output of a motor pair active  */
 
+/* Pause before a motor changes direction, in 10 ms ticks. Reversing a
+ * running motor directly makes the interface restart (current spike, seen
+ * on hardware with tests A and F). The firmware applies the outputs every
+ * 10 ms, so the pause must be at least 2 ticks to reach the motor at all. */
+#ifndef MOTOR_REVERSE_PAUSE
+#define MOTOR_REVERSE_PAUSE 10
+#endif
+
+/* Set motor idx (0..3) to 0, MOTOR_A or MOTOR_B; the PWM is not changed.
+ * A motor that changes direction is switched off for `pause` ticks first. */
+static inline void ta_motor(unsigned char idx, unsigned char bits,
+                            unsigned short pause)
+{
+    unsigned char shift = (unsigned char)(idx * 2);
+    unsigned char m = (unsigned char)(TA_M_MAIN & ~(3u << shift));
+    unsigned char old = (unsigned char)((TA_M_MAIN >> shift) & 3u);
+    if (old && bits && old != bits && pause) {
+        unsigned short t0;
+        TA_M_MAIN = m;
+        TA_MPWM_UPDATE = 2;
+        t0 = TA_TIMER_10MS;
+        while ((unsigned short)(TA_TIMER_10MS - t0) < pause)
+            ;
+    }
+    TA_M_MAIN = (unsigned char)(m | (bits << shift));
+    TA_MPWM_UPDATE = 2;
+}
+
 /* ---- firmware calls (JSRS special page vectors) ---- */
 
 /* Wait about `ms` milliseconds (firmware busy wait). */

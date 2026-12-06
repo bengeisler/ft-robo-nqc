@@ -38,7 +38,7 @@ static rvm_u32 clock_ms(void)
 
 void rvm_hal_motor(rvm_u8 idx, rvm_u8 state, rvm_u8 power)
 {
-    rvm_u8 shift, bits = 0, m;
+    rvm_u8 shift, bits = 0;
     if (idx > 3) return;
     shift = (rvm_u8)(idx * 2);
     /* same direction convention as the IDE's online mode (fwd = "A") */
@@ -46,10 +46,8 @@ void rvm_hal_motor(rvm_u8 idx, rvm_u8 state, rvm_u8 power)
     else if (state == RVM_MOTOR_REV) bits = MOTOR_B;
     TA_MPWM(shift) = power;
     TA_MPWM(shift + 1) = power;
-    m = TA_M_MAIN;
-    m = (rvm_u8)((m & ~(3u << shift)) | (rvm_u8)(bits << shift));
-    TA_M_MAIN = m;
-    TA_MPWM_UPDATE = 2;
+    /* pauses before a reversal, which would otherwise reset the interface */
+    ta_motor(idx, bits, MOTOR_REVERSE_PAUSE);
 }
 
 rvm_i16 rvm_hal_input(rvm_u8 idx)

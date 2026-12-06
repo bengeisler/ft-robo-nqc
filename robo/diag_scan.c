@@ -7,7 +7,7 @@
  *
  *   1. M1 turns forward for 3.5 s: calibration. Every byte that changes on
  *      its own in this time is ignored later. Don't touch anything.
- *   2. M1 reverses: armed. Now press Prog (or anything else you want to
+ *   2. M1 stops briefly and reverses: armed. Now press Prog (or anything else you want to
  *      find, e.g. an IR key).
  *   3. M1 stops for 2 s, then shows the first changed byte as pulses:
  *        offset in the transfer area as three decimal digits
@@ -39,8 +39,7 @@ static void wait10(unsigned short n)
 
 static void motor1(unsigned char dir)
 {
-    TA_M_MAIN = dir;
-    TA_MPWM_UPDATE = 2;
+    ta_motor(0, dir, MOTOR_REVERSE_PAUSE);
 }
 
 static int ignored(unsigned short off)
