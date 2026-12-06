@@ -71,10 +71,15 @@ $(BUILD)/site/robovm.wasm: $(VM_SRC) $(VM_HDR) web/wasm_api.c
 
 wasm: $(BUILD)/site/robovm.wasm
 
-# NQC as WebAssembly, built with emscripten (emmake/emcc on PATH)
+# NQC as WebAssembly, built with emscripten (emmake/emcc on PATH).
+# NQC's own link flags use INVOKE_RUN=false, which current emcc rejects.
+NQC_EMCC_FLAGS := --shell-file ./emscripten/webnqc_shell.html -sEXPORT_NAME=createWebNqc \
+	-sEXPORTED_RUNTIME_METHODS=callMain,FS -sINVOKE_RUN=0 -sMODULARIZE=1 \
+	-sENVIRONMENT=web -sSINGLE_FILE=1 -sFORCE_FILESYSTEM=1 -sALLOW_MEMORY_GROWTH=1
+
 $(BUILD)/site/nqc.js: $(NQC_SRC)/.patched
 	@mkdir -p $(BUILD)/site
-	cd $(NQC_SRC) && emmake make exec TARGETTYPE=JS-WebAssembly
+	cd $(NQC_SRC) && emmake make exec TARGETTYPE=JS-WebAssembly CFLAGS_EXEC="$(NQC_EMCC_FLAGS)"
 	cp $(NQC_SRC)/build/js-wasm/nqc.js $@
 
 web-nqc: $(BUILD)/site/nqc.js
