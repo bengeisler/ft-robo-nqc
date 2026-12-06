@@ -119,8 +119,9 @@ RAMTEST ?= 0xF000
 $(ROBO_BUILD)/diag_ramtest_ram.elf: robo/diag_ramtest.c robo/crt0.S robo/robo.h $(ROBO_BUILD)/ram.ld FORCE
 	$(M32C_CC) $(ROBO_CFLAGS) -DRAMTEST_ADDR=$(RAMTEST) $(RAMTEST_FLAGS) -T $(ROBO_BUILD)/ram.ld robo/crt0.S robo/diag_ramtest.c -lgcc -o $@
 # other test programs: robo/diag_<name>.c -> build/robo/diag_<name>_ram.bin
-$(ROBO_BUILD)/diag_%_ram.elf: robo/diag_%.c robo/crt0.S robo/robo.h robo/report.h $(ROBO_BUILD)/ram.ld
-	$(M32C_CC) $(ROBO_CFLAGS) -T $(ROBO_BUILD)/ram.ld robo/crt0.S $< -lgcc -o $@
+# (DIAG_FLAGS: extra -D options; always rebuilt so they take effect)
+$(ROBO_BUILD)/diag_%_ram.elf: robo/diag_%.c robo/crt0.S robo/robo.h robo/report.h $(ROBO_BUILD)/ram.ld FORCE
+	$(M32C_CC) $(ROBO_CFLAGS) $(DIAG_FLAGS) -T $(ROBO_BUILD)/ram.ld robo/crt0.S $< -lgcc -o $@
 # NAME=offset,value, e.g. make NAME=40,90 build/robo/diag_name_ram.bin
 NAME ?= 0,77
 $(ROBO_BUILD)/diag_name_ram.elf: robo/diag_name.c robo/crt0.S robo/robo.h $(ROBO_BUILD)/ram.ld FORCE
@@ -133,7 +134,7 @@ FORCE:
 
 robo: $(ROBO_BUILD)/test_motor_ram.bin $(ROBO_BUILD)/test_motor_ram.hex \
       $(foreach s,ram flash1 flash2,$(ROBO_BUILD)/robovm_$(s).bin) \
-      $(foreach d,a b c d e f g probe probed name store_test,$(ROBO_BUILD)/diag_$(d)_ram.bin)
+      $(foreach d,a b c d e f g probe probed name store_test button,$(ROBO_BUILD)/diag_$(d)_ram.bin)
 
 # the VM compiled for the M16C, run in GDB's M16C simulator against tests/
 test-m16c: $(NQC)

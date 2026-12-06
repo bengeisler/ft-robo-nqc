@@ -4,6 +4,7 @@
  * (robo/report.h) back over USB.
  *
  *   node readback.mjs <test.bin> [--wait ms] [--bit ms]
+ *   node readback.mjs --read-only    read the report of the test that ran
  *
  * 1. downloads the test to the RAM slot (which clears an old report),
  *    starts it and waits until it has ended (status) or --wait ms passed
@@ -33,8 +34,9 @@ const opt = (name, dflt) => {
 };
 const waitMax = Number(opt('--wait', 60000));
 const bitWait = Number(opt('--bit', 150));   // an ended program shows after < 50 ms
-const [testBin] = args;
-if (!testBin) { console.error('usage: readback.mjs <test.bin> [--wait ms] [--bit ms]'); process.exit(2); }
+const readOnly = args.includes('--read-only');
+const [testBin] = args.filter((a) => a !== '--read-only');
+if (!testBin && !readOnly) { console.error('usage: readback.mjs <test.bin> [--wait ms] [--bit ms]'); process.exit(2); }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const r = await RoboUSB.reconnect();
@@ -57,12 +59,25 @@ async function readBits(n) {
 
 try {
   await r.stopProgram().catch(() => {});
+  if (!readOnly) await runTest();
+  await readReport();
+} catch (e) {
+  if (e.message !== 'timeout') { console.error(process.env.DEBUG ? e.stack : String(e)); process.exitCode = 1; }
+} finally {
+  await r.stopProgram().catch(() => {});
+  process.exit(process.exitCode ?? 0);
+}
+
+async function runTest() {
   await r.downloadProgram(2, new Uint8Array(readFileSync(testBin)), 'test');
   if (!(await r.startProgram(2))) throw new Error('test did not start');
   const t0 = Date.now();
   for (;;) {
     await sleep(200);
-    if (!(await r.status()).running) break;
+    // the status request may stall while the firmware finishes a program
+    let st;
+    try { st = await r.status(); } catch { continue; }
+    if (!st.running) break;
     if (Date.now() - t0 > waitMax) {
       console.error(`test still running after ${waitMax} ms: stopped, no report`);
       process.exitCode = 3;
@@ -70,11 +85,14 @@ try {
     }
   }
   console.error(`test ended after ~${Date.now() - t0} ms`);
+}
+
+async function readReport() {
   // the report is read in a loop (it starts over after the last bit), so
   // on a check mismatch read it again: the test itself doesn't run again
   for (let attempt = 1; ; attempt++) {
     const len = await readBits(16);
-    if (len < 2 || len > 0x8000) throw new Error(`implausible report length ${len}`);
+    if (len < 2 || len > Number(process.env.MAX_LEN ?? 2048)) throw new Error(`implausible report length ${len}`);
     const data = [];
     for (let i = 0; i < len; i++) {
       data.push(await readBits(8));
@@ -91,9 +109,4 @@ try {
     console.error(`check mismatch (attempt ${attempt}): ${data.map((b) => b.toString(16)).join(' ')}`);
     if (attempt === 3) throw new Error('report unreadable after 3 attempts');
   }
-} catch (e) {
-  if (e.message !== 'timeout') { console.error(String(e)); process.exitCode = 1; }
-} finally {
-  await r.stopProgram().catch(() => {});
-  process.exit(process.exitCode ?? 0);
 }
