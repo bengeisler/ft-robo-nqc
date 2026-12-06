@@ -22,6 +22,8 @@ HOSTCXX=${HOSTCXX:-g++-9}
 
 cd "$WORK"
 echo "building in $WORK, installing to $PREFIX"
+# on failure, show the end of the newest log file
+trap 'rc=$?; if (( rc )); then f=$(ls -t "$WORK"/build-*/*.log 2>/dev/null | head -1); [[ -n $f ]] && { echo "--- $f"; tail -40 "$f"; }; fi' EXIT
 
 fetch() { [[ -f "$2" ]] || curl -fsSL -o "$2" "$1"; }
 fetch "$POOL/b/binutils/binutils_2.26.1.orig.tar.gz" binutils.tar.gz
