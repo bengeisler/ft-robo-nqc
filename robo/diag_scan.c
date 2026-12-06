@@ -1,16 +1,19 @@
 /*
- * diag_scan.c - where does a press on the Prog button show up? (test F)
+ * diag_scan.c - where does a press on the Prog button show up?
  *
  * The firmware does not stop a running program when Prog is pressed (tests
  * A-E), so a program has to notice the press itself. This test looks for
- * the press in the transfer area (0x400-0x5FF):
+ * the press in a memory range:
+ *   test F: the transfer area, 0x400-0x5FF (result on hardware: not there)
+ *   test G: the CPU's port registers, 0x3E0-0x3FF (SCAN_BASE, SCAN_SIZE);
+ *           reading them has no side effects
  *
  *   1. M1 turns forward for 3.5 s: calibration. Every byte that changes on
  *      its own in this time is ignored later. Don't touch anything.
  *   2. M1 stops briefly and reverses: armed. Now press Prog (or anything else you want to
  *      find, e.g. an IR key).
  *   3. M1 stops for 2 s, then shows the first changed byte as pulses:
- *        offset in the transfer area as three decimal digits
+ *        offset from the start of the range as three decimal digits
  *        (hundreds, tens, ones; n short pulses = n, one long pulse = 0),
  *        then the lowest changed bit of that byte + 1 (1..8 pulses).
  *      Digits are separated by 2 s pauses.
@@ -18,17 +21,21 @@
  *      changed (up to 15).
  *
  * If M1 keeps turning backwards after the press, the
- * press doesn't reach the transfer area; stop the test with the IDE's Stop.
+ * press doesn't show up in the range; stop the test with the IDE's Stop.
  *
  * SPDX-License-Identifier: MIT
  */
 #include "robo.h"
 
-#define TA_SIZE 0x200
+#ifndef SCAN_BASE
+#define SCAN_BASE TA_BASE
+#define SCAN_SIZE 0x200
+#endif
+#define AT(i)   (*(volatile unsigned char *)(SCAN_BASE + (i)))
 #define NONE    0xFFFFu
 
-static unsigned char snap[TA_SIZE];
-static unsigned char noisy[TA_SIZE / 8];
+static unsigned char snap[SCAN_SIZE];
+static unsigned char noisy[SCAN_SIZE / 8];
 
 static void wait10(unsigned short n)
 {
@@ -44,26 +51,28 @@ static void motor1(unsigned char dir)
 
 static int ignored(unsigned short off)
 {
+#if SCAN_BASE == TA_BASE
     if (off >= 0x10 && off < 0x40)             /* analog values, timers */
         return 1;
     if (off == 0x40 || (off >= 0x50 && off < 0x58) || off == 0xE1)
         return 1;                              /* written by this program */
+#endif
     return noisy[off >> 3] & (1u << (off & 7));
 }
 
 static void take_snapshot(void)
 {
     unsigned short i;
-    for (i = 0; i < TA_SIZE; i++)
-        snap[i] = TA8(i);
+    for (i = 0; i < SCAN_SIZE; i++)
+        snap[i] = AT(i);
 }
 
 /* first byte that differs from the snapshot, or NONE */
 static unsigned short find_change(void)
 {
     unsigned short i;
-    for (i = 0; i < TA_SIZE; i++)
-        if (!ignored(i) && TA8(i) != snap[i])
+    for (i = 0; i < SCAN_SIZE; i++)
+        if (!ignored(i) && AT(i) != snap[i])
             return i;
     return NONE;
 }
@@ -99,8 +108,8 @@ int main(void)
     take_snapshot();
     t0 = TA_TIMER_10MS;
     while ((unsigned short)(TA_TIMER_10MS - t0) < 300)
-        for (i = 0; i < TA_SIZE; i++)
-            if (TA8(i) != snap[i])
+        for (i = 0; i < SCAN_SIZE; i++)
+            if (AT(i) != snap[i])
                 noisy[i >> 3] |= (unsigned char)(1u << (i & 7));
 
     /* 2. armed: M1 reverses */
@@ -110,13 +119,13 @@ int main(void)
     do
         first = find_change();
     while (first == NONE);
-    diff = (unsigned char)(TA8(first) ^ snap[first]);
+    diff = (unsigned char)(AT(first) ^ snap[first]);
 
     /* count every byte that changed with it (give the firmware 50 ms) */
     wait10(5);
     count = 1;
-    for (i = 0; i < TA_SIZE; i++)
-        if (i != first && !ignored(i) && TA8(i) != snap[i] && count < 15)
+    for (i = 0; i < SCAN_SIZE; i++)
+        if (i != first && !ignored(i) && AT(i) != snap[i] && count < 15)
             count++;
 
     /* 3. show offset and bit */
