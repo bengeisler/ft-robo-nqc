@@ -51,3 +51,25 @@ assert.equal(inp.ax, 0x3ff); assert.equal(inp.ay, 0x155); assert.equal(inp.a1, 0
 assert.equal(inp.a2, 0x001); assert.equal(inp.d1, 0x2ff); assert.equal(inp.d2, 0x1ff);
 
 console.log('robousb: all tests passed');
+
+// CRC-16/CCITT-FALSE check value and libroboint's table-driven result
+import { crc16, uploadPackets } from '../web/robousb.js';
+assert.equal(crc16(new TextEncoder().encode('123456789')), 0x29b1);
+{
+  // reference: table-driven implementation as in libroboint/lib/crc.c
+  const table = [];
+  for (let i = 0; i < 256; i++) {
+    let c = i << 8;
+    for (let k = 0; k < 8; k++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff;
+    table.push(c);
+  }
+  assert.equal(table[1], 0x1021); assert.equal(table[255], 0x1ef0);
+  const data = Uint8Array.from({ length: 128 }, (_, i) => (i * 37 + 11) & 0xff);
+  let crc = 0xffff;
+  for (const b of data) crc = (table[((crc >> 8) ^ b) & 0xff] ^ (crc << 8)) & 0xffff;
+  assert.equal(crc16(data), crc);
+}
+const pk = uploadPackets(new Uint8Array(300).fill(1));
+assert.equal(pk.length, 3);
+assert.equal(pk[2][300 - 256 - 1], 1); assert.equal(pk[2][300 - 256], 0);
+console.log('robousb upload helpers: all tests passed');

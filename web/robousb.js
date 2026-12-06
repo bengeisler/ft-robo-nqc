@@ -71,6 +71,31 @@ export function parseInputs(b) {
 
 export const ALL_OFF = [0, 1, 2, 3].map(() => ({ state: 'float', power: 0 }));
 
+/** CRC-16/CCITT-FALSE (poly 0x1021, init 0xffff), used for program upload. */
+export function crc16(bytes) {
+  let crc = 0xffff;
+  for (const b of bytes) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc;
+}
+
+export const PACKET = 128;
+export const SLOTS = { flash1: 0, flash2: 1, ram: 2 };
+
+/** Split a program image into 128 byte packets (zero padded). */
+export function uploadPackets(image) {
+  const n = Math.ceil(image.length / PACKET);
+  const packets = [];
+  for (let i = 0; i < n; i++) {
+    const p = new Uint8Array(PACKET);
+    p.set(image.subarray(i * PACKET, Math.min(image.length, (i + 1) * PACKET)));
+    packets.push(p);
+  }
+  return packets;
+}
+
 export class RoboUSB {
   static supported() { return typeof navigator !== 'undefined' && !!navigator.usb; }
 
@@ -120,6 +145,55 @@ export class RoboUSB {
     return new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
   }
 
+  async controlOut(request, value, index, data) {
+    const r = await this.device.controlTransferOut(
+      { requestType: 'vendor', recipient: 'device', request, value, index }, data);
+    if (r.status !== 'ok') throw new Error(`control out 0x${request.toString(16)}: ${r.status}`);
+  }
+
+  /** Run a function while no online exchange is in flight. */
+  async exclusive(fn) {
+    while (this.busy) await new Promise((r) => setTimeout(r, 2));
+    this.busy = true;
+    try { return await fn(); } finally { this.busy = false; }
+  }
+
+  /**
+   * Store a program on the interface (like FtLoader / libroboint's
+   * DownloadFtProgram). image: the bytes from the slot's start address
+   * (base + 0x100). slot: 0 flash 1, 1 flash 2, 2 RAM.
+   */
+  async downloadProgram(slot, image, name, { autostart = false, onProgress } = {}) {
+    if (![0, 1, 2].includes(slot)) throw new Error(`bad slot ${slot}`);
+    const packets = uploadPackets(image);
+    return this.exclusive(async () => {
+      let r = await this.control(0xf0, 0x20, 1);
+      if (r[0] !== 1) throw new Error(`interface refused the download (0x${r[0].toString(16)})`);
+      const nameBuf = new Uint8Array(80);
+      nameBuf.set(new TextEncoder().encode(name).subarray(0, 79));
+      const target = 0x100 + slot + (autostart && slot === 0 ? 0x100 : 0);
+      await this.controlOut(0x10, target, packets.length, nameBuf);
+      r = await this.control(0x20, 0, 1);
+      if (r[0] !== slot) console.warn(`download target mismatch: ${r[0]} != ${slot}`);
+      for (let i = 0; i < packets.length; i++) {
+        await this.controlOut(0x11, i + 1, crc16(packets[i]), packets[i]);
+        r = await this.control(0x20, 0, 1);
+        if (r[0] !== 1) throw new Error(`packet ${i + 1}/${packets.length} rejected (0x${r[0].toString(16)})`);
+        if (onProgress) onProgress(i + 1, packets.length);
+      }
+    });
+  }
+
+  /** Start the program in a slot; false if there is none. */
+  async startProgram(slot) {
+    return this.exclusive(async () => (await this.control(0x12, slot, 1))[0] === 1);
+  }
+
+  /** Stop the running program. */
+  async stopProgram() {
+    return this.exclusive(async () => (await this.control(0x13, 0, 1))[0] === 1);
+  }
+
   /** Firmware version as "a.bb.cc.dd". */
   async firmware() {
     const b = await this.control(0xf0, 0x01, 5);
@@ -149,17 +223,13 @@ export class RoboUSB {
 
   /** Online mode: send motor outputs, receive inputs. */
   async exchange(motors, swapDirection = false) {
-    if (this.busy) throw new Error('exchange already in progress');
-    this.busy = true;
-    try {
+    return this.exclusive(async () => {
       const w = await this.device.transferOut(EP, packOutputs(motors, swapDirection));
       if (w.status !== 'ok') throw new Error(`USB write: ${w.status}`);
       const r = await this.device.transferIn(EP, 64);
       if (r.status !== 'ok') throw new Error(`USB read: ${r.status}`);
       return parseInputs(r.data);
-    } finally {
-      this.busy = false;
-    }
+    });
   }
 }
 

@@ -21,7 +21,7 @@ NQC      ?= $(BUILD)/nqc
 VM_SRC  := vm/robovm.c
 VM_HDR  := vm/robovm.h vm/rvm_types.h
 
-.PHONY: all sim nqc test check-c89 wasm web-nqc site serve clean
+.PHONY: all sim nqc test check-c89 wasm web-nqc site serve clean robo
 
 all: sim
 
@@ -60,6 +60,36 @@ test: sim check-c89 $(NQC)
 	NQC=$(abspath $(NQC)) ROBOSIM=$(abspath $(BUILD)/robosim) tests/run.sh
 	@if command -v node > /dev/null; then node tests/robousb_test.mjs; fi
 
+# ---- programs for the Robo Interface (needs m32c-elf-gcc, see tools/) ----
+
+M32C_PREFIX ?= /opt/m32c
+M32C_CC     := $(M32C_PREFIX)/bin/m32c-elf-gcc
+M32C_OBJCOPY:= $(M32C_PREFIX)/bin/m32c-elf-objcopy
+ROBO_CFLAGS := -mcpu=m16c -Os -Wall -ffreestanding -fno-jump-tables -nostdlib -Irobo
+ROBO_BUILD  := $(BUILD)/robo
+
+# slot name -> code address and size
+SLOT_ram    := 0x50100 0x20100
+SLOT_flash1 := 0x80100 0x1FF00
+SLOT_flash2 := 0xA0100 0x1FF00
+
+$(ROBO_BUILD)/%.ld: robo/robo.ld.in
+	@mkdir -p $(ROBO_BUILD)
+	set -- $(SLOT_$*); sed "s/@CODE_START@/$$1/; s/@CODE_LENGTH@/$$2/" $< > $@
+
+$(ROBO_BUILD)/test_motor_%.elf: robo/test_motor.c robo/crt0.S robo/robo.h $(ROBO_BUILD)/%.ld
+	$(M32C_CC) $(ROBO_CFLAGS) -T $(ROBO_BUILD)/$*.ld robo/crt0.S robo/test_motor.c -lgcc -o $@ -Wl,-Map,$(@:.elf=.map)
+
+$(ROBO_BUILD)/%.bin: $(ROBO_BUILD)/%.elf
+	$(M32C_OBJCOPY) -O binary $< $@
+
+$(ROBO_BUILD)/%.hex: $(ROBO_BUILD)/%.elf
+	$(M32C_OBJCOPY) -O ihex $< $@
+
+.SECONDARY:
+
+robo: $(ROBO_BUILD)/test_motor_ram.bin $(ROBO_BUILD)/test_motor_ram.hex
+
 # ---- browser ----
 
 WASM_FLAGS := --target=wasm32 -O2 -nostdlib -ffreestanding -fno-builtin \
@@ -91,6 +121,9 @@ site: wasm
 	cp nqc/robo.nqh $(BUILD)/site/
 	cp examples/*.nqc $(BUILD)/site/examples/
 	cd $(BUILD)/site/examples && ls *.nqc > index.txt
+	@mkdir -p $(BUILD)/site/firmware
+	@if ls $(ROBO_BUILD)/*.bin > /dev/null 2>&1; then cp $(ROBO_BUILD)/*.bin $(BUILD)/site/firmware/; \
+	  else echo "note: no Robo Interface programs - run 'make robo' (needs m32c-elf-gcc)"; fi
 	@test -f $(BUILD)/site/nqc.js || echo "note: build/site/nqc.js missing - run 'make web-nqc' (needs emscripten)"
 
 serve: site

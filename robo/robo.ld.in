@@ -1,0 +1,57 @@
+/*
+ * Linker script for GCC programs on the fischertechnik Robo Interface.
+ * @CODE_START@ / @CODE_LENGTH@ select the program slot:
+ *   RAM     0x50100, 0x20100
+ *   flash 1 0x80100, 0x1FF00
+ *   flash 2 0xA0100, 0x1FF00
+ * Data lives in near RAM 0x4000..0xFFFF (reserved for user programs).
+ *
+ * SPDX-License-Identifier: MIT
+ */
+OUTPUT_FORMAT("elf32-m32c")
+OUTPUT_ARCH(m32c)
+ENTRY(start)
+
+MEMORY
+{
+    near (rwx) : ORIGIN = 0x4000, LENGTH = 0xC000
+    code (rx)  : ORIGIN = @CODE_START@, LENGTH = @CODE_LENGTH@
+}
+
+SECTIONS
+{
+    .text :
+    {
+        KEEP(*(.text.start))
+        *(.text .text.*)
+    } > code
+
+    /* constants and initialised data: stored in the slot, copied to RAM */
+    .data :
+    {
+        __data_start = .;
+        *(.plt)
+        *(.rodata .rodata.*)
+        *(.data .data.*)
+        . = ALIGN(2);
+        __data_end = .;
+    } > near AT> code
+
+    __data_load = LOADADDR(.data);
+    __data_size = __data_end - __data_start;
+    __data_load_lo = __data_load & 0xFFFF;
+    __data_load_hi = (__data_load >> 16) & 0xFF;
+
+    .bss (NOLOAD) :
+    {
+        __bss_start = .;
+        *(.bss .bss.* COMMON)
+        . = ALIGN(2);
+        __bss_end = .;
+    } > near
+
+    __bss_size = __bss_end - __bss_start;
+    __program_end = __data_load + __data_size;
+
+    /DISCARD/ : { *(.comment) *(.note*) }
+}

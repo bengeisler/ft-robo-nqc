@@ -37,6 +37,7 @@ let audio = null;
 const inputs = { switches: new Array(8).fill(false), analog: new Array(6).fill(0) };
 let usb = null;            // RoboUSB when a real interface is connected
 let usbLoopRunning = false;
+let usbPaused = false;     // true while a program runs on the interface itself
 
 // ---------------------------------------------------------------- editor
 
@@ -214,6 +215,11 @@ function applyInputs() {
 
 async function compileAndRun() {
   stopProgram(false);
+  if (usb && usbPaused) {                // a program runs on the interface: stop it
+    await usb.stopProgram().catch(() => {});
+    usbPaused = false;
+    hwStatus('stopped');
+  }
   $('compile').disabled = true;
   try {
     const bytes = await compile(source.value);
@@ -387,6 +393,7 @@ async function usbLoop() {
   usbLoopRunning = true;
   const swap = () => $('usb-swap').checked;
   while (usb) {
+    if (usbPaused) { await new Promise((r) => setTimeout(r, 50)); continue; }
     try {
       const inp = await usb.exchange(currentMotors(), swap());
       showInputsFromInterface(inp);
@@ -406,6 +413,8 @@ function setUsbUi(connected, info = '') {
   $('usb-info').hidden = !info;
   $('usb-info').textContent = info;
   document.querySelector('.usb-swap').hidden = !connected;
+  $('hw').hidden = !connected;
+  if (!connected) { usbPaused = false; $('hw-status').textContent = ''; }
   $('switch-hint').textContent = connected ? 'read from the interface' : 'click to close / open a switch';
   $('analog-hint').textContent = connected ? 'read from the interface, raw 0–1023' : 'raw 0–1023';
   for (const b of $('switches').children) b.disabled = connected;
@@ -471,6 +480,59 @@ if (RoboUSB.supported()) {
   });
 }
 window.addEventListener('pagehide', () => { if (usb) usb.exchange(ALL_OFF).catch(() => {}); });
+
+// ------------------------------------------- programs on the interface
+
+const HW_SLOT = 2;                      // RAM: volatile, safe for experiments
+const HW_TEST = 'firmware/test_motor_ram.bin';
+
+function hwStatus(text, cls = '') {
+  $('hw-status').textContent = text;
+  $('hw-status').className = `usb-info ${cls}`;
+}
+
+async function hwAction(label, fn) {
+  if (!usb) return;
+  for (const id of ['hw-upload', 'hw-start', 'hw-stop']) $(id).disabled = true;
+  try {
+    await fn();
+  } catch (e) {
+    hwStatus(`${label} failed: ${e.message || e}`, 'err');
+    log(`${label} failed: ${e.message || e}`, 'err');
+  } finally {
+    for (const id of ['hw-upload', 'hw-start', 'hw-stop']) $(id).disabled = false;
+  }
+}
+
+$('hw-upload').addEventListener('click', () => hwAction('upload', async () => {
+  const res = await fetch(HW_TEST);
+  if (!res.ok) throw new Error(`${HW_TEST} not found (build it with 'make robo')`);
+  const image = new Uint8Array(await res.arrayBuffer());
+  stopProgram(false);
+  usbPaused = true;
+  await usb.stopProgram().catch(() => {});
+  await usb.downloadProgram(HW_SLOT, image, 'ft-robo-nqc test', {
+    onProgress: (i, n) => hwStatus(`uploading… ${i}/${n}`),
+  });
+  usbPaused = false;
+  hwStatus(`test program (${image.length} bytes) stored in the RAM slot – press Start`, 'ok');
+}));
+
+$('hw-start').addEventListener('click', () => hwAction('start', async () => {
+  stopProgram(false);
+  usbPaused = true;                      // the program on the interface drives the outputs
+  if (!(await usb.startProgram(HW_SLOT))) {
+    usbPaused = false;
+    throw new Error('no program in the RAM slot');
+  }
+  hwStatus('running on the interface: M1 should run until you press I1, then the red LED blinks 3×', 'ok');
+}));
+
+$('hw-stop').addEventListener('click', () => hwAction('stop', async () => {
+  await usb.stopProgram();
+  usbPaused = false;
+  hwStatus('stopped');
+}));
 
 $('usb-connect').addEventListener('click', connectUsb);
 $('compile').addEventListener('click', compileAndRun);

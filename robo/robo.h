@@ -1,0 +1,55 @@
+/*
+ * robo.h - bare-metal access to the fischertechnik Robo Interface for
+ * programs built with GCC (m32c-elf-gcc -mcpu=m16c).
+ *
+ * The interface firmware (version >= 1.66) runs user programs from one of
+ * three slots and exchanges all I/O through the "transfer area" at address
+ * 0x400, which it updates every 10 ms. Offsets below follow the layout
+ * documented by fischertechnik/Knobloch for the Robo Interface C kit.
+ *
+ * SPDX-License-Identifier: MIT
+ */
+#ifndef ROBO_H
+#define ROBO_H
+
+#define TA_BASE 0x400
+
+#define TA8(off)  (*(volatile unsigned char  *)(TA_BASE + (off)))
+#define TA16(off) (*(volatile unsigned short *)(TA_BASE + (off)))
+
+/* ---- inputs ---- */
+#define TA_E_MAIN       TA8(0x00)   /* bit n = input I(n+1), 1 = closed   */
+#define TA_DISTANCE     TA8(0x0C)   /* bit0 D1, bit1 D2 detected          */
+#define TA_IR_KEYS      TA8(0x0E)
+#define TA_AX           TA16(0x10)  /* analog inputs 0..1023              */
+#define TA_AY           TA16(0x12)
+#define TA_A1           TA16(0x14)
+#define TA_A2           TA16(0x16)
+#define TA_AV           TA16(0x1A)  /* supply voltage                     */
+#define TA_D1           TA16(0x1C)
+#define TA_D2           TA16(0x1E)
+#define TA_TIMER_1MS    TA16(0x30)  /* free running timers                */
+#define TA_TIMER_10MS   TA16(0x32)
+#define TA_TIMER_100MS  TA16(0x34)
+#define TA_E16(n)       TA16(0x100 + 2 * (n))   /* input n (0..7) as 16 bit */
+
+/* ---- outputs ---- */
+#define TA_M_MAIN       TA8(0x40)   /* 2 bits per motor: |M4B M4A ... M1B M1A| */
+#define TA_MES_MAIN     TA8(0x48)   /* energy saver bits, 1 = saving      */
+#define TA_MPWM(n)      TA8(0x50 + (n)) /* PWM of output O(n+1), 0..7      */
+#define TA_MPWM_UPDATE  TA8(0xE1)   /* 1 = update always, 2 = once        */
+
+#define MOTOR_A  1u                 /* "A" output of a motor pair active  */
+#define MOTOR_B  2u                 /* "B" output of a motor pair active  */
+
+/* ---- firmware calls (JSRS special page vectors) ---- */
+
+/* Wait about `ms` milliseconds (firmware busy wait). */
+static inline void ft_delay(unsigned short ms)
+{
+    register unsigned short r1 __asm__("r1") = ms;
+    __asm__ volatile ("jsrs #30"
+                      : "+r"(r1) : : "r0", "r2", "r3", "a0", "a1", "memory");
+}
+
+#endif /* ROBO_H */
