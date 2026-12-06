@@ -21,7 +21,7 @@ NQC      ?= $(BUILD)/nqc
 VM_SRC  := vm/robovm.c
 VM_HDR  := vm/robovm.h vm/rvm_types.h
 
-.PHONY: all sim nqc test check-c89 wasm web-nqc site serve clean robo
+.PHONY: all sim nqc test check-c89 wasm web-nqc site serve clean robo test-m16c
 
 all: sim
 
@@ -58,7 +58,7 @@ nqc: $(BUILD)/nqc
 test: sim check-c89 $(NQC)
 	@if command -v clang > /dev/null; then $(MAKE) --no-print-directory wasm; fi
 	NQC=$(abspath $(NQC)) ROBOSIM=$(abspath $(BUILD)/robosim) tests/run.sh
-	@if command -v node > /dev/null; then node tests/robousb_test.mjs; fi
+	@if command -v node > /dev/null; then node tests/robousb_test.mjs && node tests/rvmimage_test.mjs; fi
 
 # ---- programs for the Robo Interface (needs m32c-elf-gcc, see tools/) ----
 
@@ -86,9 +86,19 @@ $(ROBO_BUILD)/%.bin: $(ROBO_BUILD)/%.elf
 $(ROBO_BUILD)/%.hex: $(ROBO_BUILD)/%.elf
 	$(M32C_OBJCOPY) -O ihex $< $@
 
+ROBOVM_SRC := robo/crt0.S robo/vm_main.c robo/rcxload.c vm/robovm.c
+
+$(ROBO_BUILD)/robovm_%.elf: $(ROBOVM_SRC) robo/robo.h robo/rcxload.h $(VM_HDR) $(ROBO_BUILD)/%.ld
+	$(M32C_CC) $(ROBO_CFLAGS) -Werror -DRVM_NO_STDINT -Ivm -T $(ROBO_BUILD)/$*.ld $(ROBOVM_SRC) -lgcc -o $@ -Wl,-Map,$(@:.elf=.map)
+
 .SECONDARY:
 
-robo: $(ROBO_BUILD)/test_motor_ram.bin $(ROBO_BUILD)/test_motor_ram.hex
+robo: $(ROBO_BUILD)/test_motor_ram.bin $(ROBO_BUILD)/test_motor_ram.hex \
+      $(foreach s,ram flash1 flash2,$(ROBO_BUILD)/robovm_$(s).bin)
+
+# the VM compiled for the M16C, run in GDB's M16C simulator against tests/
+test-m16c: $(NQC)
+	NQC=$(abspath $(NQC)) M32C_PREFIX=$(M32C_PREFIX) tests/run_m16c.sh
 
 # ---- browser ----
 
@@ -117,7 +127,7 @@ web-nqc: $(BUILD)/site/nqc.js
 
 site: wasm
 	@mkdir -p $(BUILD)/site/examples
-	cp web/index.html web/style.css web/app.js web/robovm.js web/robousb.js $(BUILD)/site/
+	cp web/index.html web/style.css web/app.js web/robovm.js web/robousb.js web/rvmimage.js $(BUILD)/site/
 	cp nqc/robo.nqh $(BUILD)/site/
 	cp examples/*.nqc $(BUILD)/site/examples/
 	cd $(BUILD)/site/examples && ls *.nqc > index.txt

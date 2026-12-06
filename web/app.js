@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 import { RoboVM, INPUT_NAMES } from './robovm.js';
 import { RoboUSB, ALL_OFF } from './robousb.js';
+import { buildImage, SLOT_FILES } from './rvmimage.js';
 
 const $ = (id) => document.getElementById(id);
 const source = $('source');
@@ -483,8 +484,8 @@ window.addEventListener('pagehide', () => { if (usb) usb.exchange(ALL_OFF).catch
 
 // ------------------------------------------- programs on the interface
 
-const HW_SLOT = 2;                      // RAM: volatile, safe for experiments
-const HW_TEST = 'firmware/test_motor_ram.bin';
+const SLOT_NAMES = { 0: 'flash 1', 1: 'flash 2', 2: 'RAM' };
+const HW_BUTTONS = ['hw-download', 'hw-stop'];
 
 function hwStatus(text, cls = '') {
   $('hw-status').textContent = text;
@@ -493,44 +494,49 @@ function hwStatus(text, cls = '') {
 
 async function hwAction(label, fn) {
   if (!usb) return;
-  for (const id of ['hw-upload', 'hw-start', 'hw-stop']) $(id).disabled = true;
+  for (const id of HW_BUTTONS) $(id).disabled = true;
   try {
     await fn();
   } catch (e) {
     hwStatus(`${label} failed: ${e.message || e}`, 'err');
     log(`${label} failed: ${e.message || e}`, 'err');
   } finally {
-    for (const id of ['hw-upload', 'hw-start', 'hw-stop']) $(id).disabled = false;
+    for (const id of HW_BUTTONS) $(id).disabled = false;
   }
 }
 
-$('hw-upload').addEventListener('click', () => hwAction('upload', async () => {
-  const res = await fetch(HW_TEST);
-  if (!res.ok) throw new Error(`${HW_TEST} not found (build it with 'make robo')`);
-  const image = new Uint8Array(await res.arrayBuffer());
-  stopProgram(false);
-  usbPaused = true;
-  await usb.stopProgram().catch(() => {});
-  await usb.downloadProgram(HW_SLOT, image, 'ft-robo-nqc test', {
-    onProgress: (i, n) => hwStatus(`uploading… ${i}/${n}`),
-  });
-  usbPaused = false;
-  hwStatus(`test program (${image.length} bytes) stored in the RAM slot – press Start`, 'ok');
-}));
+function programName() {
+  const m = source.value.match(/^\s*\/\/\s*(.+)$/m);
+  return `NQC: ${(m ? m[1] : 'program').trim()}`.slice(0, 60);
+}
 
-$('hw-start').addEventListener('click', () => hwAction('start', async () => {
+// Compile, append the program to the VM for the interface, download, start.
+$('hw-download').addEventListener('click', () => hwAction('download', async () => {
+  const slot = +$('hw-slot').value;
   stopProgram(false);
-  usbPaused = true;                      // the program on the interface drives the outputs
-  if (!(await usb.startProgram(HW_SLOT))) {
-    usbPaused = false;
-    throw new Error('no program in the RAM slot');
-  }
-  hwStatus('running on the interface: M1 should run until you press I1, then the red LED blinks 3×', 'ok');
+  const rcxBytes = await compile(source.value);
+  if (!rcxBytes) { setStatus('compile error', 'error'); throw new Error('the program does not compile'); }
+  rcx = rcxBytes;
+  $('download').disabled = false;
+  const res = await fetch(`firmware/${SLOT_FILES[slot]}`);
+  if (!res.ok) throw new Error(`firmware/${SLOT_FILES[slot]} not found (build it with 'make robo')`);
+  const image = buildImage(new Uint8Array(await res.arrayBuffer()), rcxBytes);
+  usbPaused = true;                      // the interface drives its outputs itself
+  await usb.stopProgram().catch(() => {});
+  await usb.downloadProgram(slot, image, programName(), {
+    onProgress: (i, n) => hwStatus(`downloading to ${SLOT_NAMES[slot]}… ${i}/${n}`),
+  });
+  if (!(await usb.startProgram(slot))) throw new Error(`the interface did not start the program in ${SLOT_NAMES[slot]}`);
+  setStatus('running on the interface', 'running');
+  hwStatus(`running offline from ${SLOT_NAMES[slot]} (${rcxBytes.length} bytes NQC + ${image.length - rcxBytes.length} bytes VM). ` +
+    'You can unplug USB. When the program ends the red LED blinks once; ' +
+    '2 = no program, 3 = invalid program, 4 or more = runtime error.', 'ok');
 }));
 
 $('hw-stop').addEventListener('click', () => hwAction('stop', async () => {
   await usb.stopProgram();
   usbPaused = false;
+  setStatus('stopped');
   hwStatus('stopped');
 }));
 

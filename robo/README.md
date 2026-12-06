@@ -10,6 +10,28 @@ the original Renesas compiler:
 | `robo.ld.in` | linker script template (program slot address filled in by the Makefile) |
 | `robo.h` | transfer area (inputs, outputs, timers at `0x400`) and firmware calls |
 | `test_motor.c` | first hardware test: M1 runs until I1 is pressed, then the LED blinks 3× |
+| `vm_main.c` | **the NQC VM as a program on the interface** (HAL on the transfer area) |
+| `rcxload.c/.h` | finds the NQC program appended to the image and copies it to RAM |
+| `simtest.c` | runs the VM + test programs in GDB's M16C simulator (`make test-m16c`) |
+
+## Running NQC programs offline
+
+`make robo` builds `build/robo/robovm_{ram,flash1,flash2}.bin` (~11.5 KB). The
+IDE appends the compiled NQC program to it and downloads the result:
+
+```
+robovm_<slot>.bin, zero padded to a multiple of 16   (= linker symbol __rcx_area)
+"RVM1"  u16 length  u16 0
+program.rcx                                          (up to 8 KB)
+```
+
+On start, `rcx_from_slot()` copies the program to RAM with `SMOVF` (it lives
+above 64 KB) and the VM runs it. When it ends, the red LED shows the result:
+1 blink = finished, 2 = no program, 3 = invalid program, 4 + n = runtime
+error n (`RVM_ERR_*` in `vm/robovm.h`).
+
+Not available on the interface yet: `SendMessage`/`Message()` (needs the
+firmware's message calls), sounds, display, datalog.
 
 ## Toolchain
 
@@ -17,10 +39,15 @@ GCC 5.5 + binutils 2.26 for `m32c-elf` (the M16C backend became unreliable
 after 2016 and was removed in GCC 16):
 
 ```sh
-sudo apt install gcc-9 g++-9 texinfo libgmp-dev libmpfr-dev libmpc-dev
+sudo apt install gcc-9 g++-9 texinfo libgmp-dev libmpfr-dev libmpc-dev libreadline-dev
 tools/build-m32c-toolchain.sh /opt/m32c     # ~10 minutes
-make robo                                   # build/robo/test_motor_ram.{bin,hex}
+make robo                                   # test program + VM images in build/robo/
+make test-m16c                              # VM tests in the M16C simulator
 ```
+
+The script also builds GDB 12.1's M16C simulator (`m32c-elf-run`), used by
+`make test-m16c` to run the cross-compiled VM against the same expected
+traces as the PC and browser builds.
 
 Compiler flags: `-mcpu=m16c -Os -ffreestanding -fno-jump-tables -nostdlib`,
 linked with `-lgcc`. Data pointers are 16 bit, so all data – including
@@ -37,9 +64,10 @@ while the code runs above 64 KB.
 | program in RAM slot | `0x50100 – 0x701FF` |
 | program in flash 1 / flash 2 | `0x80100 – 0x9FFFF` / `0xA0100 – 0xBFFFF` |
 
-The firmware calls the program at slot base + `0x100`, the program uses the
-firmware's stack (about 450 bytes free) and the value returned by `main()`
-is shown by blinking the red LED.
+The firmware calls the program at slot base + `0x100`. The startup code
+switches to its own 1 KB stack (the firmware's has only about 450 bytes free)
+and switches back before returning; the value returned by `main()` is shown
+by blinking the red LED.
 
 ## Upload
 

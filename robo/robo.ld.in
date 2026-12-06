@@ -51,7 +51,24 @@ SECTIONS
     } > near
 
     __bss_size = __bss_end - __bss_start;
+
+    .noinit (NOLOAD) :
+    {
+        *(.noinit .noinit.*)
+    } > near
+    __ram_end = .;
     __program_end = __data_load + __data_size;
+
+    /* An NQC program (header + .rcx) follows the image, 16 byte aligned.
+     * The IDE appends it to the .bin; test builds link it in here. */
+    .rcxarea ALIGN(__program_end, 16) :
+    {
+        KEEP(*(.rcxarea))
+    } > code
+    __rcx_area = ADDR(.rcxarea);
+    __rcx_area_lo = __rcx_area & 0xFFFF;
+    __rcx_area_hi = (__rcx_area >> 16) & 0xFF;
+    ASSERT(__rcx_area == ALIGN(__program_end, 16), "rcx area misplaced")
 
     /DISCARD/ : { *(.comment) *(.note*) }
 }

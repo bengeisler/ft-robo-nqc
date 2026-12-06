@@ -9,10 +9,19 @@
 ;
 ; SPDX-License-Identifier: MIT
 
+        .ifndef STACK_SIZE
+        .set    STACK_SIZE, 1024
+        .endif
+
         .section .text.start,"ax",@progbits
         .global start
 start:
         pushm   r1,r2,r3,a0,a1,sb,fb
+
+        ; switch to our own stack (the firmware's has only ~450 bytes free)
+        stc     sp, a0
+        mov.w   a0, __saved_sp
+        ldc     #__stack_top, sp
 
         ; copy .data (incl. .rodata) from the program slot to near RAM
         mov.w   #__data_size, r3
@@ -33,8 +42,21 @@ start:
 2:
         jsr.a   _main
 
+        ; back to the firmware's stack; R0 (main's result) is kept
+        mov.w   __saved_sp, a0
+        ldc     a0, sp
         popm    r1,r2,r3,a0,a1,sb,fb
         rts
+
+; not cleared by the startup code
+        .section .noinit,"aw",@nobits
+        .balign 2
+__saved_sp:
+        .space  2
+        .global __stack_top
+__stack:
+        .space  STACK_SIZE
+__stack_top:
 
 ; GCC's m32c backend uses 16 bytes of RAM as extra "memory registers".
         .section .bss
