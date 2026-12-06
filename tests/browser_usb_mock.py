@@ -170,6 +170,20 @@ async def main():
         if await page.evaluate("window.__fakeRobo.sent.length") == n_before:
             failures.append("online exchange should resume after stop")
 
+        # stop diagnostics: download test A to RAM and start it
+        await page.click(".diag summary")
+        n_ctrl = len(await page.evaluate("window.__fakeRobo.ctrlOut"))
+        await page.select_option("#diag-variant", "a")
+        await page.click("#diag-run")
+        await page.wait_for_function("document.querySelector('#hw-status').textContent.includes('test A running')", timeout=5000)
+        ctrl = (await page.evaluate("window.__fakeRobo.ctrlOut"))[n_ctrl:]
+        diag = open(os.path.join(SITE, "firmware", "diag_a_ram.bin"), "rb").read()
+        got = b"".join(bytes(p["data"]) for p in ctrl[1:])
+        if bytes(ctrl[0]["data"]).rstrip(b"\0") != b"stop test A" or got[:len(diag)] != diag:
+            failures.append("stop test A was not downloaded correctly")
+        await page.click("#hw-stop")
+        await page.wait_for_timeout(200)
+
         await page.click("#usb-connect")             # disconnect
         await page.wait_for_timeout(200)
         if await page.inner_text("#usb-state") != "simulated interface":
