@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: MIT
 import { RoboVM, INPUT_NAMES } from './robovm.js';
+import { RoboUSB, ALL_OFF } from './robousb.js';
 
 const $ = (id) => document.getElementById(id);
 const source = $('source');
@@ -34,6 +35,8 @@ let lastFrame = 0;
 let running = false;
 let audio = null;
 const inputs = { switches: new Array(8).fill(false), analog: new Array(6).fill(0) };
+let usb = null;            // RoboUSB when a real interface is connected
+let usbLoopRunning = false;
 
 // ---------------------------------------------------------------- editor
 
@@ -331,6 +334,7 @@ function buildPanel() {
 }
 
 function toggleSwitch(i) {
+  if (usb) return;                       // inputs come from the real interface
   inputs.switches[i] = !inputs.switches[i];
   $('switches').children[i].setAttribute('aria-pressed', String(inputs.switches[i]));
   if (vm) vm.setSwitch(i, inputs.switches[i]);
@@ -356,6 +360,119 @@ function render() {
   tbody.innerHTML = html || '<tr><td>(no global variables)</td></tr>';
 }
 
+// ------------------------------------------------------- real interface
+
+function currentMotors() {
+  return [0, 1, 2, 3].map((i) => (running ? vm.motor(i) : { state: 'float', power: 0 }));
+}
+
+function showInputsFromInterface(inp) {
+  const sw = $('switches').children;
+  inp.digital.forEach((closed, i) => {
+    inputs.switches[i] = closed;
+    vm.setSwitch(i, closed);
+    sw[i].setAttribute('aria-pressed', String(closed));
+  });
+  [inp.ax, inp.ay, inp.a1, inp.a2, inp.d1, inp.d2].forEach((v, i) => {
+    inputs.analog[i] = v;
+    vm.setRaw(8 + i, v);
+    const range = $('analog').querySelectorAll('input')[i];
+    range.value = v;
+    range.nextElementSibling.textContent = v;
+  });
+}
+
+async function usbLoop() {
+  if (usbLoopRunning) return;
+  usbLoopRunning = true;
+  const swap = () => $('usb-swap').checked;
+  while (usb) {
+    try {
+      const inp = await usb.exchange(currentMotors(), swap());
+      showInputsFromInterface(inp);
+    } catch (e) {
+      if (usb) usbLost(`USB error: ${e.message || e}`);
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  usbLoopRunning = false;
+}
+
+function setUsbUi(connected, info = '') {
+  $('usb-connect').textContent = connected ? 'Disconnect' : 'Connect Robo Interface (USB)';
+  $('usb-state').textContent = connected ? 'real interface (online)' : 'simulated interface';
+  document.querySelector('.usb').classList.toggle('connected', connected);
+  $('usb-info').hidden = !info;
+  $('usb-info').textContent = info;
+  document.querySelector('.usb-swap').hidden = !connected;
+  $('switch-hint').textContent = connected ? 'read from the interface' : 'click to close / open a switch';
+  $('analog-hint').textContent = connected ? 'read from the interface, raw 0–1023' : 'raw 0–1023';
+  for (const b of $('switches').children) b.disabled = connected;
+  for (const r of $('analog').querySelectorAll('input')) r.disabled = connected;
+}
+
+function usbLost(message) {
+  usb = null;
+  stopProgram(false);
+  setUsbUi(false, message);
+  log(message, 'err');
+}
+
+async function connectUsb() {
+  if (usb) {                                  // disconnect
+    const u = usb;
+    usb = null;
+    stopProgram(true);
+    await u.close();
+    setUsbUi(false);
+    return;
+  }
+  if (!RoboUSB.supported()) {
+    setUsbUi(false, 'WebUSB is not available in this browser. Use Chrome or Edge.');
+    return;
+  }
+  let u;
+  try {
+    u = await RoboUSB.request();
+  } catch (e) {
+    if (e && e.name === 'NotFoundError') return;          // chooser cancelled
+    setUsbUi(false, `Could not open the interface: ${e.message || e}\n` +
+      'Windows: the device needs the WinUSB driver (Zadig). Linux: add a udev rule. ' +
+      'Close ROBO Pro and other programs that use the interface.');
+    return;
+  }
+  if (!u.isRoboInterface) {
+    await u.close();
+    setUsbUi(false, `${u.name} found - only the Robo Interface is supported so far.`);
+    return;
+  }
+  const lines = [];
+  try {
+    lines.push(`${u.name} · firmware ${await u.firmware()} · serial ${await u.serialNumber()}`);
+    const names = [];
+    for (const [slot, label] of [[0, 'flash 1'], [1, 'flash 2'], [2, 'RAM']]) {
+      const n = await u.programName(slot).catch(() => null);
+      names.push(`${label}: ${n || '—'}`);
+    }
+    lines.push(`programs on the interface: ${names.join(', ')}`);
+  } catch (e) {
+    lines.push(`(could not read device info: ${e.message || e})`);
+  }
+  usb = u;
+  setUsbUi(true, lines.join('\n'));
+  log(`connected: ${lines[0]}`);
+  usbLoop();
+}
+
+if (RoboUSB.supported()) {
+  navigator.usb.addEventListener('disconnect', (e) => {
+    if (usb && e.device === usb.device) usbLost('Robo Interface disconnected');
+  });
+}
+window.addEventListener('pagehide', () => { if (usb) usb.exchange(ALL_OFF).catch(() => {}); });
+
+$('usb-connect').addEventListener('click', connectUsb);
 $('compile').addEventListener('click', compileAndRun);
 $('stop').addEventListener('click', () => stopProgram(true));
 $('download').addEventListener('click', () => {

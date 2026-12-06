@@ -168,3 +168,13 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .vars { border-collapse: collapse; font: 13px var(--mono); }
 .vars td { padding: 1px 12px 1px 0; }
 .vars td:first-child { color: var(--muted); }
+
+.usb { margin-top: 12px; padding: 10px; border: 1px dashed var(--line); border-radius: 8px; }
+.usb.connected { border-style: solid; border-color: var(--ok); }
+.usb-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.usb-state { color: var(--muted); font-size: 13px; }
+.usb.connected .usb-state { color: var(--ok); font-weight: 600; }
+.usb-info { font: 12.5px/1.5 var(--mono); color: var(--muted); margin-top: 6px; white-space: pre-wrap; }
+.usb-swap { display: block; font-size: 13px; margin-top: 6px; }
+.usb-swap input { padding: 0; }
+.switch:disabled, .analog input:disabled { opacity: 1; cursor: default; }

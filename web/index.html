@@ -10,7 +10,7 @@
 <body>
   <header>
     <h1>Robo NQC</h1>
-    <p>Write NQC, compile it in your browser and test it on a simulated Robo Interface.</p>
+    <p>Write NQC, compile it in your browser and run it on a simulated Robo Interface – or on your real one over USB.</p>
   </header>
 
   <main>
@@ -35,13 +35,22 @@
         <span id="clock">0.0 s</span>
       </div>
 
+      <div class="usb">
+        <div class="usb-row">
+          <button id="usb-connect">Connect Robo Interface (USB)</button>
+          <span id="usb-state" class="usb-state">simulated interface</span>
+        </div>
+        <div id="usb-info" class="usb-info" hidden></div>
+        <label class="usb-swap" hidden><input type="checkbox" id="usb-swap"> swap motor direction (fwd ↔ rev)</label>
+      </div>
+
       <h2>Motor outputs</h2>
       <div id="motors" class="motors"></div>
 
-      <h2>Digital inputs <small>click to close / open a switch</small></h2>
+      <h2>Digital inputs <small id="switch-hint">click to close / open a switch</small></h2>
       <div id="switches" class="switches"></div>
 
-      <h2>Analog inputs <small>raw 0–1023</small></h2>
+      <h2>Analog inputs <small id="analog-hint">raw 0–1023</small></h2>
       <div id="analog" class="analog"></div>
 
       <h2>Messages</h2>

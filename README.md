@@ -28,6 +28,7 @@ The firmware of the interface is not replaced.
 | VM: events (`monitor`/`catch`) and access control (`acquire`, priorities) | done, tested |
 | Simulator (`robosim`) + test suite, native and WebAssembly builds checked against the same traces | done |
 | Browser IDE: compile NQC, run on a simulated interface | done |
+| Browser IDE: run on the **real interface over USB** (online mode, WebUSB) | done, needs a hardware test |
 | Port to the Robo Interface (M16C, Renesas C) | **next** – needs the firmware's C API |
 | Upload over USB (WebUSB in the browser, CLI) | planned |
 | Ext connector (I/O extension bus) reverse engineering | later |
@@ -53,6 +54,24 @@ build/robosim -t 5000 -s my_inputs.txt prog.rcx
 `robosim` prints every observable change (`1250 M1 fwd 7`, `1300 send 42`, …).
 Input scripts set inputs over time – see the header of
 [sim/robosim.c](sim/robosim.c) and the `tests/*.script` files.
+
+## Running on your interface (online mode)
+
+Open the IDE in **Chrome or Edge**, connect the Robo Interface by USB, switch it
+on and click **Connect Robo Interface (USB)**. The IDE shows the firmware
+version and the programs stored on the interface. From then on, *Compile &
+run* runs the program in the browser but drives the real motors and reads the
+real inputs – like ROBO Pro's online mode. Stop or disconnect switches all
+motors off. If a motor turns the wrong way, tick *swap motor direction*.
+
+* macOS, ChromeOS: works without a driver.
+* Windows: the fischertechnik driver blocks WebUSB; switch the device to
+  WinUSB with [Zadig](https://zadig.akeo.ie/) (ROBO Pro can't use it then).
+* Linux: allow access with a udev rule for vendor `146a`.
+* Close ROBO Pro and other programs that use the interface.
+
+The USB protocol is reimplemented from
+[libroboint](https://gitlab.com/Humpelstilzchen/libroboint).
 
 ## Writing programs
 

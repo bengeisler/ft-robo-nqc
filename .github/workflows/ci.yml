@@ -44,6 +44,7 @@ jobs:
           pip install playwright
           python -m playwright install --with-deps chromium
           python tests/browser_smoke.py
+          python tests/browser_usb_mock.py
 
       - uses: actions/upload-pages-artifact@v3
         with:

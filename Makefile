@@ -58,6 +58,7 @@ nqc: $(BUILD)/nqc
 test: sim check-c89 $(NQC)
 	@if command -v clang > /dev/null; then $(MAKE) --no-print-directory wasm; fi
 	NQC=$(abspath $(NQC)) ROBOSIM=$(abspath $(BUILD)/robosim) tests/run.sh
+	@if command -v node > /dev/null; then node tests/robousb_test.mjs; fi
 
 # ---- browser ----
 
@@ -86,7 +87,7 @@ web-nqc: $(BUILD)/site/nqc.js
 
 site: wasm
 	@mkdir -p $(BUILD)/site/examples
-	cp web/index.html web/style.css web/app.js web/robovm.js $(BUILD)/site/
+	cp web/index.html web/style.css web/app.js web/robovm.js web/robousb.js $(BUILD)/site/
 	cp nqc/robo.nqh $(BUILD)/site/
 	cp examples/*.nqc $(BUILD)/site/examples/
 	cd $(BUILD)/site/examples && ls *.nqc > index.txt
