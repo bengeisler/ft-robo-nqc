@@ -5,6 +5,8 @@
  *   diag_a: no own stack, busy loop          (like the Knobloch examples)
  *   diag_b: own stack, busy loop             (like robovm today)
  *   diag_c: own stack, calls the firmware's delay function in the loop
+ *   diag_e: no own stack, lowers the interrupt priority to 0 and enables
+ *           interrupts first (in case the firmware calls us from an interrupt)
  * Pressing I1 toggles M1's direction, so you can see the program is alive.
  *
  * SPDX-License-Identifier: MIT
@@ -14,6 +16,9 @@
 int main(void)
 {
     unsigned char last = 0, dir = MOTOR_A;
+#ifdef DIAG_UNMASK
+    __asm__ volatile ("ldipl #0\n\tfset i" : : : "memory");
+#endif
     TA_MPWM(0) = 7;
     TA_MPWM(1) = 7;
     for (;;) {
