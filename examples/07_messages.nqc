@@ -1,0 +1,13 @@
+#include "robo.nqh"
+
+// Messages: the PC sends a number, the program answers with
+// the number doubled. In the simulator use "Send to program".
+
+task main()
+{
+    while (true) {
+        ClearMessage();
+        until (Message() != 0);
+        SendMessage(Message() * 2);
+    }
+}

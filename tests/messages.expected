@@ -1,0 +1,7 @@
+0 M1 float
+0 M2 float
+0 M3 float
+0 M4 float
+500 send 11
+1500 send 42
+1500 stopped

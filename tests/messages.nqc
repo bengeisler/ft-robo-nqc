@@ -1,0 +1,11 @@
+// SIM: -t 4000
+// Messages from the PC (USB) and back: echo value + 1.
+task main()
+{
+    ClearMessage();
+    until (Message() != 0);
+    SendMessage(Message() + 1);
+    ClearMessage();
+    until (Message() != 0);
+    SendMessage(Message() + 1);
+}

@@ -1,0 +1,18 @@
+// SIM: -t 3000
+// Motor outputs: direction, mode, power and the 4th output (M4 = OUT_D).
+#include "robo.nqh"
+
+task main()
+{
+    OnFwd(OUT_A);           // 0 ms: M1 forward, full power
+    Wait(50);
+    SetPower(OUT_A, 3);     // 500 ms: M1 power 3
+    Wait(50);
+    Toggle(OUT_A);          // 1000 ms: M1 reverse
+    OnRev(OUT_D);           //          M4 reverse
+    Wait(50);
+    Off(OUT_A);             // 1500 ms: M1 brake
+    Float(OUT_D);           //          M4 float
+    OnFwd(OUT_BC);          //          M2, M3 forward
+    Wait(50);
+}                           // 2000 ms: program ends, all outputs float

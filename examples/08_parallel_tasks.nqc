@@ -1,0 +1,24 @@
+#include "robo.nqh"
+
+// Three tasks run at the same time: two blink lamps at different
+// speeds, main watches I8 and stops everything.
+
+task blink_fast()
+{
+    while (true) { On(OUT_A); Wait(20); Off(OUT_A); Wait(20); }
+}
+
+task blink_slow()
+{
+    while (true) { On(OUT_B); Wait(70); Off(OUT_B); Wait(70); }
+}
+
+task main()
+{
+    start blink_fast;
+    start blink_slow;
+    until (SENSOR_8 == 1);
+    stop blink_fast;
+    stop blink_slow;
+    Off(OUT_A + OUT_B);
+}

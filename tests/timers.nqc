@@ -1,0 +1,19 @@
+// SIM: -t 5000
+// Timers (100 ms), fast timers (10 ms) and Wait() with variables.
+int t;
+
+task main()
+{
+    ClearTimer(0);
+    until (Timer(0) >= 12);         // 1200 ms
+    On(OUT_A);
+    ClearTimer(1);
+    until (FastTimer(1) >= 25);     // +250 ms -> 1450 ms
+    Off(OUT_A);
+    t = 30;
+    Wait(t);                        // +300 ms -> 1750 ms
+    On(OUT_B);
+    SetTimer(2, 20);                // timer 2 = 2.0 s
+    until (Timer(2) >= 25);         // +500 ms -> 2250 ms
+    Off(OUT_B);
+}

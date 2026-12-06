@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y flex bison clang lld
+
+      - name: Cache NQC source
+        uses: actions/cache@v4
+        with:
+          path: build/nqc-src
+          key: nqc-src-${{ hashFiles('Makefile', 'nqc/patches/*') }}
+
+      # VM (C89 check), simulator, NQC, wasm build and the test suite
+      - name: Test
+        run: make test
+
+      - name: Set up emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+
+      - name: Build the browser IDE
+        run: make site web-nqc
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Browser smoke test
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/browser_smoke.py
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/site
+
+  # Publishes the IDE on GitHub Pages. Enable it once in the repository:
+  # Settings -> Pages -> Build and deployment -> Source: GitHub Actions
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

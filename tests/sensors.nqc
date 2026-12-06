@@ -1,0 +1,17 @@
+// SIM: -t 5000
+// Digital inputs I1..I8 and an analog input.
+#include "robo.nqh"
+
+task main()
+{
+    until (SENSOR_1 == 1);      // wait for I1 (closed at 1000 ms)
+    OnFwd(OUT_A);
+    until (SENSOR_8 == 1);      // wait for I8 (closed at 1500 ms)
+    Off(OUT_A);
+    until (INPUT_AX > 600);     // analog AX rises at 2000 ms
+    OnRev(OUT_B);
+    SetSensorMode(SENSOR_2, SENSOR_MODE_EDGE);
+    until (SENSOR_2 >= 4);      // 4 edges = 2 presses on I2
+    Off(OUT_B);
+    SetUserDisplay(SENSOR_2, 0);
+}

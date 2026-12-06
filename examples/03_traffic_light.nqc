@@ -1,0 +1,21 @@
+#include "robo.nqh"
+
+// Traffic light with lamps on M1 (red), M2 (yellow) and M3 (green).
+// A pedestrian presses I1 to request red.
+
+#define RED     OUT_A
+#define YELLOW  OUT_B
+#define GREEN   OUT_C
+
+task main()
+{
+    while (true) {
+        On(GREEN);
+        until (SENSOR_1 == 1);      // wait for the request button
+        Wait(100);
+        Off(GREEN);  On(YELLOW);  Wait(150);
+        Off(YELLOW); On(RED);     Wait(500);
+        On(YELLOW);               Wait(100);
+        Off(RED + YELLOW);
+    }
+}

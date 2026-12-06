@@ -1,0 +1,37 @@
+#include "robo.nqh"
+
+// A robot with two drive motors (M1 left, M2 right) and two bumpers.
+// I1: front bumper -> back up and turn.  I2: stop the robot.
+// M4 drives a flashing lamp in a second task.
+
+#define LEFT   OUT_A
+#define RIGHT  OUT_B
+#define LAMP   OUT_D
+
+task flash()
+{
+    while (true) {
+        On(LAMP);  Wait(25);
+        Off(LAMP); Wait(25);
+    }
+}
+
+task main()
+{
+    start flash;
+    OnFwd(LEFT + RIGHT);
+    while (true) {
+        if (SENSOR_1 == 1) {
+            OnRev(LEFT + RIGHT);    // back up
+            Wait(50);
+            OnFwd(LEFT);            // turn right
+            Wait(40);
+            OnFwd(LEFT + RIGHT);
+        }
+        if (SENSOR_2 == 1) {
+            stop flash;
+            Off(LEFT + RIGHT + LAMP);
+            break;
+        }
+    }
+}

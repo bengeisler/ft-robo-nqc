@@ -1,0 +1,26 @@
+#include "robo.nqh"
+
+// Events interrupt whatever a task is doing.
+// The motor runs back and forth until I1 is pressed OR 10 s have passed.
+
+task main()
+{
+    SetEvent(1, SENSOR_1, EVENT_TYPE_PRESSED);
+    ClearTimer(0);
+    SetEvent(2, Timer(0), EVENT_TYPE_HIGH);
+    SetUpperLimit(2, 100);          // Timer(0) counts in 1/10 s
+
+    monitor (EVENT_MASK(1) | EVENT_MASK(2)) {
+        while (true) {
+            OnFwd(OUT_A); Wait(100);
+            OnRev(OUT_A); Wait(100);
+        }
+    }
+    catch (EVENT_MASK(1)) {
+        PlayTone(440, 20);          // button
+    }
+    catch {
+        PlayTone(220, 20);          // timeout
+    }
+    Off(OUT_A);
+}

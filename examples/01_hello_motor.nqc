@@ -1,0 +1,11 @@
+#include "robo.nqh"
+
+// Hello motor: run M1 forward, then backward, then stop.
+task main()
+{
+    OnFwd(OUT_A);
+    Wait(200);              // Wait() counts in 1/100 s: 2 seconds
+    OnRev(OUT_A);
+    Wait(200);
+    Off(OUT_A);
+}

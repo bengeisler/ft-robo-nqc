@@ -1,0 +1,11 @@
+0 M1 float
+0 M2 float
+0 M3 float
+0 M4 float
+1200 M1 fwd 7
+1450 M1 brake
+1750 M2 fwd 7
+2250 M2 brake
+2250 M1 float
+2250 M2 float
+2250 stopped

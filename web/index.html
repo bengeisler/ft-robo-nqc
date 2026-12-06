@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Robo NQC – NQC for the fischertechnik Robo Interface</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Robo NQC</h1>
+    <p>Write NQC, compile it in your browser and test it on a simulated Robo Interface.</p>
+  </header>
+
+  <main>
+    <section class="panel editor-panel">
+      <div class="toolbar">
+        <select id="examples" aria-label="Examples"><option value="">Examples…</option></select>
+        <span class="spacer"></span>
+        <button id="compile" class="primary" title="Ctrl+Enter">Compile &amp; run</button>
+        <button id="stop" disabled>Stop</button>
+        <button id="download" disabled title="Save the compiled program (.rcx)">Download .rcx</button>
+      </div>
+      <div class="editor">
+        <pre id="gutter" aria-hidden="true"></pre>
+        <textarea id="source" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+      </div>
+      <div id="compiler-output" class="output" aria-live="polite"></div>
+    </section>
+
+    <section class="panel interface-panel">
+      <div class="status-line">
+        <span id="status" class="badge">no program</span>
+        <span id="clock">0.0 s</span>
+      </div>
+
+      <h2>Motor outputs</h2>
+      <div id="motors" class="motors"></div>
+
+      <h2>Digital inputs <small>click to close / open a switch</small></h2>
+      <div id="switches" class="switches"></div>
+
+      <h2>Analog inputs <small>raw 0–1023</small></h2>
+      <div id="analog" class="analog"></div>
+
+      <h2>Messages</h2>
+      <form id="msg-form" class="msg-form">
+        <input id="msg-value" type="number" min="1" max="255" value="1" aria-label="Message value">
+        <button type="submit">Send to program</button>
+      </form>
+
+      <h2>Log</h2>
+      <div id="log" class="output log"></div>
+
+      <h2>Variables</h2>
+      <table id="vars" class="vars"><tbody></tbody></table>
+    </section>
+  </main>
+
+  <footer>
+    Runs the same C virtual machine as the Robo Interface firmware, compiled to WebAssembly.
+    Compiler: <a href="https://github.com/BrickBot/nqc">NQC</a> (MPL-2.0).
+    <a href="https://github.com/bengeisler/ft-robo-nqc">Source on GitHub</a>.
+  </footer>
+
+  <script src="nqc.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

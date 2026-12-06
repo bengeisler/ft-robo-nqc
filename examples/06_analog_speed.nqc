@@ -1,0 +1,17 @@
+#include "robo.nqh"
+
+// A potentiometer on AX sets the speed of M1 (power 0..7).
+// Move the AX slider in the simulator.
+
+int speed;
+
+task main()
+{
+    OnFwd(OUT_A);
+    while (true) {
+        speed = INPUT_AX / 128;     // 0..1023 -> 0..7
+        SetPower(OUT_A, speed);
+        SetUserDisplay(speed, 0);
+        Wait(10);
+    }
+}

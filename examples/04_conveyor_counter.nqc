@@ -1,0 +1,23 @@
+#include "robo.nqh"
+
+// A conveyor belt (M1) carries parts through a light barrier on I2.
+// Count the parts and stop after 5. Show the count with SetUserDisplay().
+
+int parts;
+
+task main()
+{
+    SetSensorMode(SENSOR_2, SENSOR_MODE_PULSE);   // count full pulses
+    ClearSensor(SENSOR_2);
+    SetUserDisplay(parts, 0);
+    OnFwd(OUT_A);
+    while (SENSOR_2 < 5) {
+        parts = SENSOR_2;
+        SetUserDisplay(parts, 0);
+        until (SENSOR_2 != parts);                // next part
+    }
+    parts = SENSOR_2;
+    SetUserDisplay(parts, 0);
+    Off(OUT_A);
+    PlayTone(880, 50);
+}
