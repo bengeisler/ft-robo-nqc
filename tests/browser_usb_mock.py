@@ -19,7 +19,7 @@ SITE = os.path.join(os.path.dirname(__file__), "..", "build", "site")
 
 FAKE_USB = r"""
 (() => {
-  const state = { inputs: new Uint8Array(21), sent: [], opened: false };
+  const state = { inputs: new Uint8Array(21), sent: [], opened: false, ctrlOut: [], check: 0 };
   window.__fakeRobo = state;
   const dv = (bytes) => new DataView(new Uint8Array(bytes).buffer);
   const device = {
@@ -29,7 +29,18 @@ FAKE_USB = r"""
     async selectConfiguration() { this.configuration = { configurationValue: 1 }; },
     async claimInterface() {},
     async releaseInterface() {},
+    async controlTransferOut(setup, data) {
+      const bytes = Array.from(new Uint8Array(data.buffer || data));
+      state.ctrlOut.push({ request: setup.request, value: setup.value, index: setup.index, data: bytes });
+      if (setup.request === 0x10) state.check = setup.value & 0xff;      // slot
+      if (setup.request === 0x11) state.check = 1;
+      return { status: 'ok', bytesWritten: bytes.length };
+    },
     async controlTransferIn(setup, length) {
+      if (setup.request === 0xf0 && setup.value === 0x20) return { status: 'ok', data: dv([1]) };
+      if (setup.request === 0x20) return { status: 'ok', data: dv([state.check]) };
+      if (setup.request === 0x12) { state.started = setup.value; return { status: 'ok', data: dv([1]) }; }
+      if (setup.request === 0x13) { state.stopped = (state.stopped || 0) + 1; return { status: 'ok', data: dv([1]) }; }
       if (setup.request === 0xf0 && setup.value === 1) return { status: 'ok', data: dv([1, 4, 0, 75, 1]) };
       if (setup.request === 0xf0 && setup.value === 2) return { status: 'ok', data: dv([1, 45, 23, 1, 0]) };
       if (setup.request === 0xfa) {
@@ -50,6 +61,15 @@ FAKE_USB = r"""
   Object.defineProperty(navigator, 'usb', { value: usb });
 })();
 """
+
+
+def crc16(data):
+    crc = 0xFFFF
+    for b in data:
+        crc ^= b << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 else (crc << 1) & 0xFFFF
+    return crc
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -115,6 +135,35 @@ async def main():
         print("after stop:", last[:5])
         if last[1] != 0:
             failures.append(f"motors should be off after stop, got {last[:5]}")
+
+        # upload the test program to the RAM slot and start it
+        await page.click("#hw-upload")
+        await page.wait_for_function("document.querySelector('#hw-status').textContent.includes('stored')", timeout=5000)
+        ctrl = await page.evaluate("window.__fakeRobo.ctrlOut")
+        image = open(os.path.join(SITE, "firmware", "test_motor_ram.bin"), "rb").read()
+        name, packets = ctrl[0], ctrl[1:]
+        print("upload: name", bytes(name["data"]).rstrip(b"\0"), "target", hex(name["value"]),
+              "packets", name["index"])
+        if name["request"] != 0x10 or name["value"] != 0x102 or name["index"] != (len(image) + 127) // 128:
+            failures.append(f"bad name/target packet {name}")
+        got = b"".join(bytes(p["data"]) for p in packets)
+        if got[:len(image)] != image or any(got[len(image):]):
+            failures.append("uploaded bytes differ from test_motor_ram.bin")
+        for i, p in enumerate(packets):
+            if p["request"] != 0x11 or p["value"] != i + 1 or p["index"] != crc16(bytes(p["data"])):
+                failures.append(f"bad packet header {i}: {p['request']:#x} {p['value']} {p['index']:#x}")
+        await page.click("#hw-start")
+        await page.wait_for_function("document.querySelector('#hw-status').textContent.includes('running')", timeout=5000)
+        if await page.evaluate("window.__fakeRobo.started") != 2:
+            failures.append("start did not select the RAM slot")
+        n_before = await page.evaluate("window.__fakeRobo.sent.length")
+        await page.wait_for_timeout(300)
+        if await page.evaluate("window.__fakeRobo.sent.length") != n_before:
+            failures.append("online exchange should pause while the interface runs its own program")
+        await page.click("#hw-stop")
+        await page.wait_for_timeout(300)
+        if await page.evaluate("window.__fakeRobo.sent.length") == n_before:
+            failures.append("online exchange should resume after stop")
 
         await page.click("#usb-connect")             # disconnect
         await page.wait_for_timeout(200)

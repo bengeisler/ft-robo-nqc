@@ -178,3 +178,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .usb-swap { display: block; font-size: 13px; margin-top: 6px; }
 .usb-swap input { padding: 0; }
 .switch:disabled, .analog input:disabled { opacity: 1; cursor: default; }
+
+.hw { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.hw-title { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.hw-title small { font-weight: normal; color: var(--muted); }

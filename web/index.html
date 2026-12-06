@@ -42,6 +42,15 @@
         </div>
         <div id="usb-info" class="usb-info" hidden></div>
         <label class="usb-swap" hidden><input type="checkbox" id="usb-swap"> swap motor direction (fwd ↔ rev)</label>
+        <div id="hw" class="hw" hidden>
+          <div class="hw-title">Program on the interface <small>(experimental)</small></div>
+          <div class="usb-row">
+            <button id="hw-upload" title="Stores firmware/test_motor_ram.bin in the RAM slot">Upload test program (RAM)</button>
+            <button id="hw-start">Start</button>
+            <button id="hw-stop">Stop</button>
+          </div>
+          <div id="hw-status" class="usb-info"></div>
+        </div>
       </div>
 
       <h2>Motor outputs</h2>
