@@ -7,7 +7,8 @@
  *   diag_c: own stack, calls the firmware's delay function in the loop
  *   diag_e: no own stack, lowers the interrupt priority to 0 and enables
  *           interrupts first (in case the firmware calls us from an interrupt)
- * Pressing I1 toggles M1's direction, so you can see the program is alive.
+ * Pressing I1 toggles M1's direction, so you can see the program is alive
+ * (with a pause in between: a direct reversal resets the interface).
  *
  * SPDX-License-Identifier: MIT
  */
@@ -25,8 +26,7 @@ int main(void)
         unsigned char in = (unsigned char)(TA_E_MAIN & 1);
         if (in && !last) dir = (unsigned char)(dir == MOTOR_A ? MOTOR_B : MOTOR_A);
         last = in;
-        TA_M_MAIN = (unsigned char)((TA_M_MAIN & ~3u) | dir);
-        TA_MPWM_UPDATE = 2;
+        ta_motor(0, dir, MOTOR_REVERSE_PAUSE);
 #ifdef DIAG_DELAY
         ft_delay(1);
 #endif
