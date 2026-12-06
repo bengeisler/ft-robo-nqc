@@ -10,7 +10,7 @@
 #   tools/build-m32c-toolchain.sh [prefix]      (default: /opt/m32c)
 #
 # Needs: gcc-9/g++-9 (a host compiler old enough for GCC 5), make, texinfo,
-# libgmp-dev libmpfr-dev libmpc-dev, curl, xz-utils.
+# libgmp-dev libmpfr-dev libmpc-dev libreadline-dev (simulator), curl, xz-utils.
 set -euo pipefail
 
 PREFIX=${1:-/opt/m32c}

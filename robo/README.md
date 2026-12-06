@@ -39,7 +39,7 @@ GCC 5.5 + binutils 2.26 for `m32c-elf` (the M16C backend became unreliable
 after 2016 and was removed in GCC 16):
 
 ```sh
-sudo apt install gcc-9 g++-9 texinfo libgmp-dev libmpfr-dev libmpc-dev
+sudo apt install gcc-9 g++-9 texinfo libgmp-dev libmpfr-dev libmpc-dev libreadline-dev
 tools/build-m32c-toolchain.sh /opt/m32c     # ~10 minutes
 make robo                                   # test program + VM images in build/robo/
 make test-m16c                              # VM tests in the M16C simulator
