@@ -76,3 +76,81 @@ commands that libroboint's `DownloadFtProgram()` uses: 128 byte packets,
 each with a CRC-16/CCITT. The browser IDE does this over WebUSB
 ("Program on the interface"); it uses the RAM slot, which is cleared when the
 interface is switched off, so a broken program can't do lasting harm.
+
+## Testing on the interface without a person
+
+Online mode (inputs over the interrupt endpoint) doesn't answer while a
+program runs, but the control requests always work: start, stop, status,
+program name, and `0x30` (read memory, see below). Results of a test
+program come back over a 1-bit channel built from start and status:
+
+* the test program and a reader are one image (`report2.h`); after a
+  download the first start runs the test, which stores its results in the
+  RAM slot behind the program (`0x60000`) – that area survives restarts, a
+  download clears it
+* every later start reports the next bits by *when* it ends: it takes 3
+  bits as a value v and ends after v × 30 ms. The PC never stops it, only
+  watches the status, so a program the firmware hasn't called yet can't be
+  mistaken for data
+* the report goes out over and over as numbered frames with a CRC-16, so a
+  wrong bit costs one frame, which is read again; about 94 ms per bit
+
+```sh
+tools/m32c-make.sh robo           # GCC for the M16C in Docker (built on first use)
+tools/m32c-make.sh "DIAG_FLAGS=-include robo/report2.h" build/robo/diag_store_test_ram.bin
+cd tools/robo-usb && npm install
+node readback2.mjs ../../build/robo/diag_store_test_ram.bin   # a5 3c 01 80 ff 00 5a
+```
+
+The older `report.h`/`readback.mjs` reads one bit per start from the stop
+reply (`0x01`: still running, `0xEC`: ended). The firmware calls the
+program only ~170 ms after the start request; a stop sent before that
+hits a program that hasn't run (3 % of the starts at 150 ms), so it needs
+at least 250 ms per bit and loses its place on a single wrong start.
+
+Other tools: `progtest.mjs` (buttons: pins, debouncer and transfer area
+in one run), `mem.mjs` (memory over `0x30`), `latency.mjs` (start
+timing), `diag_window.c` + `decode_window.py` (which RAM bits change in a
+time window, compared between runs).
+
+Findings on hardware (firmware 1.66–1.75, December 2026):
+
+| Question | Result |
+|---|---|
+| near RAM `0x4000–0xFFFF` | is RAM, but cleared when a program starts; writing it continuously for seconds while USB is busy hung the interface (power cycle) |
+| RAM slot behind the program (`0x60000`) | survives restarts, cleared by a download |
+| online mode while a program runs | no answer, also when the program calls the firmware's delay |
+| program name (request `0xFA`) while running | readable; the firmware keeps several copies and checks them – changing all copies makes it answer `0xFB` |
+| reversing a running motor directly | the interface restarts (current spike): `ta_motor()` pauses first |
+| Prog button while a program runs | the firmware ends the program by itself on a click (also robovm, tested from the IDE). On a worn button only a deep press closes the contact – that's why it looked like Prog never worked |
+| Port button while a program runs | shows in the transfer area (`0x40F` bit 1); no effect on the program |
+| GCC 5.5 `__far` | emits LDE/STE the wrong way round: use `far_read8()`/`far_write8()` from `robo.h` |
+| GCC 5.5 `-Os` | cross-jumping can put a flag-changing `mov` between a compare and its jump: built with `-fno-crossjumping` |
+
+## What the firmware does (from its code)
+
+USB request `0x30` reads the interface's memory: 64 bytes from a 20 bit
+address (wValue = low 16 bits, wIndex = the rest). The firmware allows
+`0x00400–0xBFFFF` (internal RAM, external RAM, the program slots) and
+answers zeros for the CPU's registers and for its own code.
+`tools/robo-usb/mem.mjs` uses it; it is much faster than the 1-bit
+readback. The firmware itself (`0xE0000–0xFFFFF`) can be read with
+`robo/diag_romdump.c` + `tools/robo-usb/romdump.mjs`: the program copies
+it to the RAM slot, the PC reads it from there. Disassembler:
+`m32c-elf-objdump -D -b binary -m m32c:m16c --adjust-vma=0xe0000`.
+
+Read from the code of firmware 1.75.00.04 this way (the buttons are
+confirmed on hardware, the rest isn't tested):
+
+| What | Where |
+|---|---|
+| buttons | CPU pins P9.3 (Prog) and P4.5 (Port), low = pressed; sampled every 10 ms, 5 equal samples count. State in RAM `0x233F` and in the transfer area at `0x40F` (bit 0 Prog, bit 1 Port) |
+| Prog while a program runs | every 100 ms the timer interrupt (code at `0xE3602`) ends the program – the same way as the USB stop – after a Prog click (released after 50–490 ms) or when Prog is held for 0.8 s (confirmed: a deep press stopped the program on release) |
+| IR receiver | pin P8.2, interrupt on both edges; state in RAM `0x149C–0x14B7`: `0x14A0` = ms since the last edge (stops at 250), `0x14A3/0x14A5` = timer values of the last two edges, `0x14B7` = decoded key (copied to the transfer area at `0x40E`). |
+| program start | checks the header at slot base (CRC over the image, hence ~11 ms per KB), clears RAM `0x4000–0xFFFF` and `0x0600–0x11FF`, saves its registers, calls the program; `0x20CD` = 1 while it runs |
+| calls for programs | `JSRS #n` goes through a table at `0xFBE00 + 4·(126 − n)` |
+| USB request `0x31` | writes one byte (address as for `0x30`, value in the high byte of wIndex) to `0x00400–0x7FFFF`; not used here |
+
+The firmware update files of ROBO Pro (`RoboIf_Ver_*.FW1`) hold the same
+image: after a prefix, `0xE0000–0xFBFFF` follows with every byte XORed
+with a counter, then `0xFC000–0xFFFFF` (the boot block) as it is.

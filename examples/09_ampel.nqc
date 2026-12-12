@@ -1,0 +1,55 @@
+#include "robo.nqh"
+
+// Ampel: a traffic light switched by hand.
+//
+// Lamps: M1 red, M2 yellow, M3 green.  Push button: I1.
+//
+// The light starts on red. Each press of I1 switches to the other end:
+// red -> red + yellow (2 s) -> green, or green -> yellow (2 s) -> red,
+// as on German traffic lights.
+// The button only works while red or green is lit: presses during the
+// yellow phase are ignored, and a button still held down when yellow ends
+// has to be released first.
+
+#define RED     OUT_A
+#define YELLOW  OUT_B
+#define GREEN   OUT_C
+#define BUTTON  SENSOR_1
+
+#define YELLOW_TIME  200    // 2 s (Wait counts in 10 ms)
+
+int isGreen;                // 0 = red is lit, 1 = green is lit
+
+void waitForPress()
+{
+    until (BUTTON == 0);    // released (also drops a press held through yellow)
+    Wait(5);                // debounce
+    until (BUTTON == 1);    // pressed
+}
+
+task main()
+{
+    isGreen = 0;
+    On(RED);
+
+    while (true) {
+        waitForPress();
+
+        if (isGreen == 1) {
+            // green -> yellow (2 s) -> red
+            Off(GREEN);
+            On(YELLOW);
+            Wait(YELLOW_TIME);
+            Off(YELLOW);
+            On(RED);
+            isGreen = 0;
+        } else {
+            // red -> red + yellow (2 s) -> green
+            On(YELLOW);
+            Wait(YELLOW_TIME);
+            Off(RED + YELLOW);
+            On(GREEN);
+            isGreen = 1;
+        }
+    }
+}

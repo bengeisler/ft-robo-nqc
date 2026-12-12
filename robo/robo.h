@@ -21,6 +21,7 @@
 #define TA_E_MAIN       TA8(0x00)   /* bit n = input I(n+1), 1 = closed   */
 #define TA_DISTANCE     TA8(0x0C)   /* bit0 D1, bit1 D2 detected          */
 #define TA_IR_KEYS      TA8(0x0E)
+#define TA_BUTTONS      TA8(0x0F)   /* bit 0 Prog, bit 1 Port: 1 = pressed */
 #define TA_AX           TA16(0x10)  /* analog inputs 0..1023              */
 #define TA_AY           TA16(0x12)
 #define TA_A1           TA16(0x14)
@@ -68,6 +69,41 @@ static inline void ta_motor(unsigned char idx, unsigned char bits,
     }
     TA_M_MAIN = (unsigned char)(m | (bits << shift));
     TA_MPWM_UPDATE = 2;
+}
+
+/* ---- the buttons ----
+ * Every 10 ms the firmware reads Prog at the CPU pin P9.3 and Port at P4.5
+ * (low = pressed) and, after 5 equal samples, puts the state into
+ * TA_BUTTONS (from its code, confirmed on hardware with
+ * tools/robo-usb/progtest.mjs). The IR receiver is at P8.2.
+ * A Prog click ends a running program by itself (no code needed here). */
+#define TA_BUTTON_PROG  1u
+#define TA_BUTTON_PORT  2u
+#define CPU_P4          (*(volatile unsigned char *)0x3E8)
+#define CPU_P8          (*(volatile unsigned char *)0x3F0)
+#define CPU_P9          (*(volatile unsigned char *)0x3F1)
+#define CPU_P9_PROG     0x08u
+#define CPU_P4_PORT     0x20u
+
+/* ---- memory above 64 KB ----
+ * GCC 5.5's __far support for the M16C emits LDE/STE the wrong way round
+ * (the assembler rejects it), so these use the instructions directly:
+ * LDE.B [A1A0],R0L = 74 A0, STE.B R0L,[A1A0] = 74 20 (M16C/60 manual). */
+static __attribute__((noinline, unused)) unsigned char far_read8(unsigned long addr)
+{
+    register unsigned short a0 __asm__("a0") = (unsigned short)addr;
+    register unsigned short a1 __asm__("a1") = (unsigned short)(addr >> 16);
+    register unsigned short r0 __asm__("r0");
+    __asm__ volatile ("lde.b [a1a0],r0l" : "=r"(r0) : "r"(a0), "r"(a1) : "memory");
+    return (unsigned char)r0;
+}
+
+static __attribute__((noinline, unused)) void far_write8(unsigned long addr, unsigned char v)
+{
+    register unsigned short a0 __asm__("a0") = (unsigned short)addr;
+    register unsigned short a1 __asm__("a1") = (unsigned short)(addr >> 16);
+    register unsigned short r0 __asm__("r0") = v;
+    __asm__ volatile ("ste.b r0l,[a1a0]" : : "r"(r0), "r"(a0), "r"(a1) : "memory");
 }
 
 /* ---- firmware calls (JSRS special page vectors) ---- */
