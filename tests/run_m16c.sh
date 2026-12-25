@@ -13,7 +13,7 @@ CFLAGS="-mcpu=m16c -Os -Wall -Werror -ffreestanding -fno-jump-tables -nostdlib -
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-sed 's/@CODE_START@/0x50100/; s/@CODE_LENGTH@/0x20100/' robo/robo.ld.in > "$tmp/ram.ld"
+sed 's/@CODE_START@/0x50100/; s/@CODE_LENGTH@/0x20100/; s/@NEAR_START@/0x4000/g' robo/robo.ld.in > "$tmp/ram.ld"
 
 pass=0; fail=0
 for src in tests/*.nqc; do
