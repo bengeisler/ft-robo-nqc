@@ -29,6 +29,7 @@ The firmware of the interface is not replaced.
 | Simulator (`robosim`) + test suite, native and WebAssembly builds checked against the same traces | done |
 | Browser IDE: compile NQC, run on a simulated interface | done |
 | Browser IDE: run on the **real interface over USB** (online mode, WebUSB) | done, needs a hardware test |
+| VS Code extension ([vscode/](vscode/)): highlighting, errors, simulator, online mode, download | done, needs a hardware test (macOS) |
 | GCC toolchain + runtime for programs on the interface ([robo/](robo/)) | done, tested on hardware |
 | Upload to the interface over USB (WebUSB in the IDE) | done, tested on hardware |
 | VM running on the interface (offline NQC programs) | done, tested in the M16C simulator; hardware test pending |
@@ -118,6 +119,7 @@ robo/       runtime for C programs on the interface (GCC, startup, linker script
 tools/      build script for the M16C GCC toolchain
 sim/        robosim – PC simulator / test runner
 web/        browser IDE + WebAssembly bindings of the VM
+vscode/     VS Code extension (uses the compiler, VM and USB code from above)
 nqc/        robo.nqh and patches for the NQC compiler
 tests/      NQC test programs with expected traces
 examples/   example programs (also shown in the IDE)

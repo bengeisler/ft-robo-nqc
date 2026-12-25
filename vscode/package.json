@@ -1,0 +1,113 @@
+{
+  "name": "robo-nqc",
+  "displayName": "Robo NQC",
+  "description": "NQC for the fischertechnik Robo Interface: highlighting, compiler, simulator, online mode and download over USB",
+  "version": "0.1.0",
+  "publisher": "bengeisler",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "repository": { "type": "git", "url": "https://github.com/bengeisler/ft-robo-nqc.git", "directory": "vscode" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Programming Languages", "Other"],
+  "keywords": ["NQC", "Not Quite C", "fischertechnik", "Robo Interface", "robot"],
+  "main": "./dist/extension.js",
+  "extensionKind": ["ui"],
+  "capabilities": { "untrustedWorkspaces": { "supported": true }, "virtualWorkspaces": false },
+  "activationEvents": [],
+  "contributes": {
+    "languages": [
+      {
+        "id": "nqc",
+        "aliases": ["NQC", "Not Quite C"],
+        "extensions": [".nqc", ".nqh"],
+        "configuration": "./language/language-configuration.json"
+      }
+    ],
+    "grammars": [
+      { "language": "nqc", "scopeName": "source.nqc", "path": "./dist/nqc.tmLanguage.json" }
+    ],
+    "commands": [
+      { "command": "roboNqc.runSimulator", "title": "Run in the Simulator", "category": "Robo NQC", "icon": "$(play)" },
+      { "command": "roboNqc.runOnline", "title": "Run Online (PC Controls the Interface)", "category": "Robo NQC", "icon": "$(radio-tower)" },
+      { "command": "roboNqc.download", "title": "Download to the Interface and Start", "category": "Robo NQC", "icon": "$(cloud-download)" },
+      { "command": "roboNqc.stop", "title": "Stop", "category": "Robo NQC", "icon": "$(debug-stop)" },
+      { "command": "roboNqc.startStored", "title": "Start a Program Stored on the Interface", "category": "Robo NQC" },
+      { "command": "roboNqc.check", "title": "Check Whether the Program on the Interface Still Runs", "category": "Robo NQC" },
+      { "command": "roboNqc.connect", "title": "Connect the Interface", "category": "Robo NQC", "icon": "$(plug)" },
+      { "command": "roboNqc.disconnect", "title": "Disconnect the Interface", "category": "Robo NQC" },
+      { "command": "roboNqc.showPanel", "title": "Show the Interface Panel", "category": "Robo NQC", "icon": "$(circuit-board)" },
+      { "command": "roboNqc.saveRcx", "title": "Compile and Save as .rcx", "category": "Robo NQC" },
+      { "command": "roboNqc.openExample", "title": "Open an Example", "category": "Robo NQC" },
+      { "command": "roboNqc.menu", "title": "Show All Actions", "category": "Robo NQC" }
+    ],
+    "menus": {
+      "editor/title/run": [
+        { "command": "roboNqc.runSimulator", "when": "resourceLangId == nqc", "group": "1_run@1" },
+        { "command": "roboNqc.runOnline", "when": "resourceLangId == nqc", "group": "1_run@2" },
+        { "command": "roboNqc.download", "when": "resourceLangId == nqc", "group": "1_run@3" }
+      ],
+      "editor/title": [
+        { "command": "roboNqc.stop", "when": "roboNqc.running && (resourceLangId == nqc || activeWebviewPanelId == roboNqc.panel)", "group": "navigation@1" },
+        { "command": "roboNqc.showPanel", "when": "resourceLangId == nqc", "group": "navigation@2" }
+      ],
+      "commandPalette": [
+        { "command": "roboNqc.check", "when": "roboNqc.connected" },
+        { "command": "roboNqc.disconnect", "when": "roboNqc.connected" },
+        { "command": "roboNqc.connect", "when": "!roboNqc.connected" }
+      ]
+    },
+    "configuration": {
+      "title": "Robo NQC",
+      "properties": {
+        "roboNqc.programSlot": {
+          "type": "string",
+          "enum": ["ask", "ram", "flash1", "flash2"],
+          "enumDescriptions": [
+            "Ask at every download",
+            "RAM: the program is gone when the interface is switched off",
+            "Flash 1: the program stays on the interface",
+            "Flash 2: the program stays on the interface"
+          ],
+          "default": "ask",
+          "description": "Where downloaded programs are stored on the interface."
+        },
+        "roboNqc.swapMotorDirection": {
+          "type": "boolean",
+          "default": false,
+          "description": "Online mode: swap forward and reverse of all motors, if they turn the wrong way. Programs on the interface are not affected."
+        },
+        "roboNqc.checkWhileTyping": {
+          "type": "boolean",
+          "default": true,
+          "description": "Compile NQC programs while you type and show the errors. If off, they are checked when opened and saved."
+        },
+        "roboNqc.includePaths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "scope": "resource",
+          "description": "More folders to search for #include files, relative to the workspace folder. The program's own folder and robo.nqh are always found."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run typecheck && npm run build && node --test test/*.test.mjs",
+    "package": "npm run build && vsce package --no-dependencies --out robo-nqc.vsix",
+    "test:vscode": "node test/integration/run.mjs"
+  },
+  "dependencies": {
+    "usb": "2.19.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "@types/vscode": "1.90.0",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.9.2",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.4.1"
+  }
+}

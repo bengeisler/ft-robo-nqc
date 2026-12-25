@@ -1,0 +1,10 @@
+**
+!package.json
+!README.md
+!LICENSE.md
+!dist/extension.js
+!dist/nqc.tmLanguage.json
+!dist/assets/**
+!dist/prebuilds/**
+!language/language-configuration.json
+!media/**
